@@ -5,8 +5,10 @@
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const add = (html, where = document.body, pos = 'afterbegin') => where.insertAdjacentHTML(pos, html);
 
-  add('<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="spot" aria-hidden="true"></div>');
-  add('<div class="grain" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="progress" aria-hidden="true"></div>', document.body, 'beforeend');
+  const home = !!document.querySelector('.hero');
+  if (home) add('<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="spot" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>');
+  add('<div class="progress" aria-hidden="true"></div>', document.body, 'beforeend');
+  const spot = document.querySelector('.spot');
 
   /* cursor ring that lags behind, grows over links */
   if (fine && !calm) {
@@ -14,8 +16,8 @@
     document.body.classList.add('fx-cursor');
     const ring = document.querySelector('.cur'), dot = document.querySelector('.cur-dot');
     let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y;
-    addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY; dot.style.left = x + 'px'; dot.style.top = y + 'px'; document.documentElement.style.setProperty('--sx', x + 'px'); document.documentElement.style.setProperty('--sy', y + 'px'); }, { passive: true });
-    const loop = () => { rx += (x - rx) * 0.18; ry += (y - ry) * 0.18; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); };
+    addEventListener('pointermove', (e) => { x = e.clientX; y = e.clientY; dot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; if (spot) spot.style.transform = `translate(${x - 520}px, ${y - 520}px)`; }, { passive: true });
+    const loop = () => { rx += (x - rx) * 0.18; ry += (y - ry) * 0.18; ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%, -50%)`; requestAnimationFrame(loop); };
     loop();
     document.addEventListener('pointerover', (e) => ring.classList.toggle('big', !!e.target.closest('a, button, summary, .card, .stat')));
   }
@@ -49,8 +51,9 @@
 
   /* cards tilt in 3D toward the cursor */
   if (fine && !calm) document.querySelectorAll('.card, .stat').forEach((c) => {
+    c.addEventListener('pointerenter', () => { c.style.transition = 'transform .12s ease-out, border-color .2s'; });
     c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(800px) rotateX(${(-py * 10).toFixed(2)}deg) rotateY(${(px * 12).toFixed(2)}deg) translateY(-4px)`; });
-    c.addEventListener('pointerleave', () => { c.style.transform = ''; });
+    c.addEventListener('pointerleave', () => { c.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1), border-color .2s'; c.style.transform = ''; });
   });
 
   /* magnetic buttons */
@@ -72,8 +75,8 @@
     const row = (list) => { const s = list.map((w) => `<span><b>▸</b>${w}</span>`).join(''); return `<div class="row">${s}${s}</div>`; };
     hero.insertAdjacentHTML('afterend', `<div class="marquee">${row(words)}</div><div class="marquee rev">${row([...words].reverse())}</div>`);
     const stats = de
-      ? [[50, '+', 'Designs'], [33, '', 'Live-Hintergründe'], [30, '+', 'Schriften'], [0, ' €', 'kostet es']]
-      : [[50, '+', 'themes'], [33, '', 'live wallpapers'], [30, '+', 'fonts'], [0, '$', 'to start']];
+      ? [[50, '+', 'Designs'], [30, '+', 'Live-Hintergründe'], [30, '', 'Schriften'], [0, ' €', 'kostet es']]
+      : [[50, '+', 'themes'], [30, '+', 'live wallpapers'], [30, '', 'fonts'], [0, '$', 'to start']];
     const el = document.createElement('div'); el.className = 'stats wrap';
     el.innerHTML = stats.map(([n, s, l]) => `<div class="stat reveal"><b data-n="${n}" data-s="${s}">${s === '$' ? '$0' : '0' + s}</b><small>${l}</small></div>`).join('');
     document.querySelector('.marquee.rev').after(el);

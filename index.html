@@ -28,9 +28,9 @@
 <main class="wrap">
   <section class="hero">
     <span class="pill"><i></i>Free models included · v0.1.0</span>
-    <div><pre class="ascii" id="hat" aria-label="WestCode hat"></pre></div>
+    <div class="hatwrap"><pre class="ascii" id="hat" aria-label="WestCode hat"></pre></div>
     <h1><span class="g">Build with your agents.</span><br />Code with your friends.</h1>
-    <p class="lead">WestCode is a desktop app where AI agents plan, write, run and fix your code, right in your own project folder. Start for free, no API key needed.</p>
+    <p class="lead">A desktop app where AI agents plan, write, run and fix code in your own project folder. No API key needed.</p>
     <div class="cta">
       <a class="btn primary" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Download for Windows</a>
       <a class="btn" href="#features">See what it does</a>
@@ -42,8 +42,8 @@
   <section id="features">
     <div class="reveal">
       <span class="kicker">// features</span>
-      <h2>An agent that actually ships.</h2>
-      <p class="sub">Everything you'd expect from a modern coding agent, plus the things nobody else bothered to build.</p>
+      <h2>Agents that write, run and fix code.</h2>
+      <p class="sub">The basics done properly, plus a few extras.</p>
     </div>
     <div class="grid">
       <div class="card wide reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Free models, built in</h3><p>DeepSeek and other models through Freebuff, ready the moment you sign in. Bring your own keys when you want more.</p></div>
@@ -61,12 +61,12 @@
   <section id="looks">
     <div class="reveal">
       <span class="kicker">// looks</span>
-      <h2>Make it yours. Completely.</h2>
-      <p class="sub">Over 50 themes, more than 30 live wallpapers, liquid glass, icon packs, around 30 fonts, effects, and a few secrets to find.</p>
+      <h2>Make it yours.</h2>
+      <p class="sub">50+ themes, 30+ live wallpapers, liquid glass, icon packs and 30 fonts. Try typing <code>yeehaw</code>.</p>
     </div>
     <div class="gallery">
       <figure class="reveal"><img src="assets/l1.png" alt="Theme picker" /><figcaption>Themes: VS Code, GitHub, Vercel, Catppuccin, Dracula and dozens more.</figcaption></figure>
-      <figure class="reveal"><img src="assets/h1.png" alt="Sign-in screen with matrix rain" /><figcaption>Live wallpapers, from matrix rain to galaxies.</figcaption></figure>
+      <figure class="reveal"><img src="assets/h1.png" alt="Sign-in screen with matrix rain" /><figcaption>The sign-in screen, with live matrix rain.</figcaption></figure>
     </div>
   </section>
 
@@ -76,13 +76,15 @@
       <h2>Up and running in a minute.</h2>
     </div>
     <div class="install">
-      <ol class="steps reveal">
+      <div class="reveal">
+      <ol class="steps">
         <li><b class="n">1</b><div><h4>Download the installer</h4><p>One file, about 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">WestCode_0.1.0_x64-setup.exe</a></p></div></li>
         <li><b class="n">2</b><div><h4>Run it</h4><p>It installs for your user only, no admin rights. If Windows SmartScreen appears, click <i>More info → Run anyway</i>: the app isn't code-signed yet.</p></div></li>
         <li><b class="n">3</b><div><h4>Sign in</h4><p>Enter your email and open the link we send you. No password.</p></div></li>
         <li><b class="n">4</b><div><h4>Pick a folder and ask</h4><p>Open your project and tell the agent what to build.</p></div></li>
-        <div class="cta" style="justify-content:flex-start;margin-top:6px"><a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">Download for Windows</a><a class="btn" href="https://github.com/D1egs/westcode/releases">All releases</a></div>
       </ol>
+      <div class="cta left"><a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">Download for Windows</a><a class="btn" href="https://github.com/D1egs/westcode/releases">All releases</a></div>
+      </div>
       <div class="reveal">
         <div class="term"><div class="bar"><i></i><i></i><i></i><span>westcode — first run</span></div><pre id="term"></pre></div>
         <div class="req"><span>Windows 10 / 11</span><span>64-bit</span><span>~300 MB disk</span><span>Internet for models</span></div>
@@ -93,9 +95,9 @@
   <section id="faq">
     <div class="reveal"><span class="kicker">// faq</span><h2>Questions.</h2></div>
     <div class="faq reveal">
-      <details><summary>Is it really free?</summary><p>Yes. WestCode itself is free, and it includes free models through Freebuff. Those have fair-use limits set by the provider. You can add your own API keys for other models.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. Freebuff models have fair-use limits set by the provider. You can add your own API keys for other models.</p></details>
       <details><summary>Where does my code go?</summary><p>Your files stay on your computer. The parts of your code the agent reads are sent to the AI model you picked so it can answer, the same as with any AI coding tool.</p></details>
-      <details><summary>Why do I need an account?</summary><p>Your account keeps your profile, custom instructions, memories and friends in sync. Sign-in uses a one-time email link, so there's no password to leak.</p></details>
+      <details><summary>Why do I need an account?</summary><p>Your account keeps your profile, custom instructions, memories and friends in sync. Sign-in uses a one-time email link. No password to create or lose.</p></details>
       <details><summary>Mac or Linux?</summary><p>Windows only for now. Mac and Linux builds are planned.</p></details>
       <details><summary>Windows says the app is unrecognised.</summary><p>That's SmartScreen warning about an app that isn't code-signed yet. Click "More info", then "Run anyway".</p></details>
     </div>
@@ -104,7 +106,7 @@
   <div class="final reveal">
     <span class="logo" style="width:64px;height:64px"></span>
     <h2>Saddle up.</h2>
-    <p class="sub" style="margin:14px auto 28px">Download WestCode and let your agents do the riding.</p>
+    <p class="sub" style="margin:14px auto 28px">One installer, about 95 MB. Windows 10 and 11.</p>
     <a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">Download for Windows</a>
   </div>
 </main>
@@ -114,9 +116,9 @@
     <div><a class="brand" href="#"><span class="logo"></span>WestCode</a><p>The AI coding app with free models, swarms and a hat.</p></div>
     <div><h5>Product</h5><a href="#features">Features</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a></div>
     <div><h5>Legal</h5><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
-    <div><h5>Contact</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
+    <div><h5>Code</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
   </div>
-  <div class="wrap copy"><span>© <span data-year></span> WestCode</span><span class="mono">made with 🤠 and agents</span></div>
+  <div class="wrap copy"><span>© <span data-year></span> WestCode</span><span class="mono">made with 🤠</span></div>
 </footer>
 <script src="assets/site.js"></script><script src="assets/fx.js"></script>
 </body>

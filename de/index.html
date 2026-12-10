@@ -5,7 +5,10 @@
 <meta name="robots" content="noindex,nofollow" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>WestCode: die KI-Coding-App mit kostenlosen Modellen</title>
-<meta name="description" content="WestCode ist eine Desktop-App, in der KI-Agenten Code planen, schreiben, ausführen und reparieren. Für Windows." />
+<meta name="description" content="WestCode ist eine Desktop-App, in der KI-Agenten deinen Code schreiben, ausführen und reparieren. Kostenlose Modelle, Agenten-Schwärme, Artefakte, Designs. Für Windows." />
+<meta property="og:title" content="WestCode" />
+<meta property="og:description" content="Bau mit deinen Agenten. Programmiere mit deinen Freunden." />
+<meta property="og:image" content="../assets/icon.png" />
 <meta name="theme-color" content="#060708" />
 <link rel="icon" href="../assets/icon.png" />
 <link rel="stylesheet" href="../assets/site.css" /><link rel="stylesheet" href="../assets/fx.css" />
@@ -15,21 +18,20 @@
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="index.html"><span class="logo"></span>WestCode</a>
+    <a class="brand" href="#"><span class="logo"></span>WestCode</a>
     <nav><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
-    <a class="lang" href="../index.html?lang=en">English</a>
-    <a class="btn sm primary" href="#install">Herunterladen</a>
+    <a class="lang" href="../index.html?lang=en">English</a><a class="btn sm primary" href="#install">Download</a>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
     <span class="pill"><i></i>Kostenlose Modelle inklusive · v0.1.0</span>
-    <div><pre class="ascii" id="hat" aria-label="WestCode-Hut"></pre></div>
-    <h1><span class="g">Bau mit deinen Agenten.</span><br />Programmiere mit deinen Freunden.</h1>
-    <p class="lead">WestCode ist eine Desktop-App, in der KI-Agenten direkt in deinem Projektordner planen, schreiben, ausführen und reparieren. Kostenlos starten, ohne API-Schlüssel.</p>
+    <div class="hatwrap"><pre class="ascii" id="hat" aria-label="WestCode-Hut"></pre></div>
+    <h1><span class="g">Bau mit deinen Agenten.</span><br />Programmiere mit Freunden.</h1>
+    <p class="lead">Eine Desktop-App, in der KI-Agenten Code in deinem eigenen Projektordner planen, schreiben, ausführen und reparieren. Kein API-Schlüssel nötig.</p>
     <div class="cta">
-      <a class="btn primary" href="#install">Für Windows herunterladen</a>
+      <a class="btn primary" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Für Windows herunterladen</a>
       <a class="btn" href="#features">Was es kann</a>
     </div>
     <p class="meta">Windows 10 und 11 · 64-bit · keine Administratorrechte nötig</p>
@@ -37,30 +39,51 @@
   </section>
 
   <section id="features">
-    <div class="reveal"><span class="kicker">// funktionen</span><h2>Ein Agent, der wirklich liefert.</h2></div>
+    <div class="reveal">
+      <span class="kicker">// funktionen</span>
+      <h2>Agenten, die Code schreiben, ausführen und reparieren.</h2>
+      <p class="sub">Die Grundlagen sauber gemacht, plus ein paar Extras.</p>
+    </div>
     <div class="grid">
-      <div class="card wide reveal"><h3>Kostenlose Modelle integriert</h3><p>DeepSeek und weitere Modelle über Freebuff, sofort nach der Anmeldung. Eigene Schlüssel kannst du jederzeit hinzufügen.</p></div>
-      <div class="card reveal"><h3>Agenten-Schwärme</h3><p>Bei großen Aufgaben teilt der Agent die Arbeit auf mehrere Agenten und Modelle auf.</p></div>
-      <div class="card reveal"><h3>Erst planen, dann bauen</h3><p>Der Planmodus liest deinen Code und schlägt Schritte vor. Nichts ändert sich, bis du zustimmst.</p></div>
-      <div class="card reveal"><h3>Jeden Schritt rückgängig machen</h3><p>Alle geänderten Dateien mit +/− Zählern. Ein Klick stellt alles wieder her.</p></div>
-      <div class="card reveal"><h3>Artefakte</h3><p>Seiten, Spiele und Diagramme des Agenten öffnen sich live neben dem Chat, mit Versionen.</p></div>
-      <div class="card reveal"><h3>Du behältst die Kontrolle</h3><p>Fragen, automatisch bearbeiten oder volle Freigabe: vier Berechtigungsmodi, jederzeit umschaltbar.</p></div>
+      <div class="card wide reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Kostenlose Modelle integriert</h3><p>DeepSeek und weitere Modelle über Freebuff, sofort nach der Anmeldung. Eigene Schlüssel kannst du jederzeit ergänzen.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.7 5"/></svg></div><h3>Agenten-Schwärme</h3><p>Bei großen Aufgaben verteilt der Agent die Arbeit auf mehrere Agenten und Modelle gleichzeitig.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h10"/></svg></div><h3>Erst planen, dann bauen</h3><p>Der Planmodus liest deinen Code und schlägt Schritte vor. Nichts ändert sich, bis du zustimmst.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2"/></svg></div><h3>Jeden Schritt rückgängig</h3><p>Jede geänderte Datei mit +/− Zählern. Ein Klick stellt alles wieder her.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg></div><h3>Artefakte</h3><p>Seiten, Spiele und Diagramme des Agenten öffnen sich live neben dem Chat, mit Versionen.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg></div><h3>Chats verzweigen</h3><p>Von jeder Antwort aus abzweigen und eine andere Richtung ausprobieren.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Du behältst die Kontrolle</h3><p>Fragen, automatisch bearbeiten oder volle Freigabe: vier Berechtigungsmodi, jederzeit umschaltbar.</p></div>
+      <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg></div><h3>Erinnerungen und Freunde</h3><p>Profil, Anweisungen und Erinnerungen ziehen mit. Lade Freunde in einen Chat ein.</p></div>
+      <div class="card wide reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 17 10 11 4 5M12 19h8"/></svg></div><h3>Und der Rest</h3><p>Slash-Befehle, @Datei-Erwähnungen, Bilder einfügen, MCP-Server, Nutzungsstatistik, Kontextanzeige, Nachrichten-Warteschlange, Benachrichtigungen und ein Haustier auf deinem Desktop.</p></div>
     </div>
   </section>
 
   <section id="looks">
-    <div class="reveal"><span class="kicker">// looks</span><h2>Mach es zu deinem.</h2><p class="sub">Über 50 Designs, mehr als 30 Live-Hintergründe, Liquid Glass, Icon-Sets, rund 30 Schriften, Effekte und ein paar Geheimnisse.</p></div>
+    <div class="reveal">
+      <span class="kicker">// looks</span>
+      <h2>Mach es zu deinem.</h2>
+      <p class="sub">50+ Designs, 30+ Live-Hintergründe, Liquid Glass, Icon-Sets und 30 Schriften. Tipp mal <code>yeehaw</code>.</p>
+    </div>
+    <div class="gallery">
+      <figure class="reveal"><img src="../assets/l1.png" alt="Design-Auswahl" /><figcaption>Designs: VS Code, GitHub, Vercel, Catppuccin, Dracula und viele mehr.</figcaption></figure>
+      <figure class="reveal"><img src="../assets/h1.png" alt="Anmeldebildschirm mit Matrix-Regen" /><figcaption>Der Anmeldebildschirm mit Live-Matrix-Regen.</figcaption></figure>
+    </div>
   </section>
 
   <section id="install">
-    <div class="reveal"><span class="kicker">// installation</span><h2>In einer Minute startklar.</h2></div>
+    <div class="reveal">
+      <span class="kicker">// installation</span>
+      <h2>In einer Minute startklar.</h2>
+    </div>
     <div class="install">
-      <ol class="steps reveal">
+      <div class="reveal">
+      <ol class="steps">
         <li><b class="n">1</b><div><h4>Installer herunterladen</h4><p>Eine Datei, etwa 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">WestCode_0.1.0_x64-setup.exe</a></p></div></li>
-        <li><b class="n">2</b><div><h4>Starten</h4><p>Die Installation gilt nur für deinen Benutzer, ohne Administratorrechte. Falls SmartScreen warnt: <i>Weitere Informationen → Trotzdem ausführen</i> klicken. Die App ist noch nicht signiert.</p></div></li>
+        <li><b class="n">2</b><div><h4>Starten</h4><p>Installiert nur für deinen Benutzer, ohne Administratorrechte. Falls SmartScreen warnt: <i>Weitere Informationen → Trotzdem ausführen</i>. Die App ist noch nicht signiert.</p></div></li>
         <li><b class="n">3</b><div><h4>Anmelden</h4><p>E-Mail eingeben und den Link öffnen, den wir schicken. Kein Passwort.</p></div></li>
         <li><b class="n">4</b><div><h4>Ordner wählen und loslegen</h4><p>Projekt öffnen und dem Agenten sagen, was er bauen soll.</p></div></li>
       </ol>
+      <div class="cta left"><a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">Für Windows herunterladen</a><a class="btn" href="https://github.com/D1egs/westcode/releases">Alle Versionen</a></div>
+      </div>
       <div class="reveal">
         <div class="term"><div class="bar"><i></i><i></i><i></i><span>westcode — erster Start</span></div><pre id="term"></pre></div>
         <div class="req"><span>Windows 10 / 11</span><span>64-bit</span><span>ca. 300 MB Speicher</span><span>Internet für Modelle</span></div>
@@ -71,22 +94,30 @@
   <section id="faq">
     <div class="reveal"><span class="kicker">// faq</span><h2>Fragen.</h2></div>
     <div class="faq reveal">
-      <details><summary>Ist es wirklich kostenlos?</summary><p>Ja. WestCode ist kostenlos und enthält kostenlose Modelle über Freebuff. Diese haben faire Nutzungsgrenzen des Anbieters.</p></details>
+      <details><summary>Ist es wirklich kostenlos?</summary><p>Ja. Die Freebuff-Modelle haben faire Nutzungsgrenzen des Anbieters. Für andere Modelle kannst du eigene API-Schlüssel hinzufügen.</p></details>
       <details><summary>Wohin geht mein Code?</summary><p>Deine Dateien bleiben auf deinem Computer. Die Teile, die der Agent liest, gehen an das gewählte KI-Modell, wie bei jedem KI-Coding-Tool.</p></details>
-      <details><summary>Warum brauche ich ein Konto?</summary><p>Damit Profil, Anweisungen, Erinnerungen und Freunde synchron bleiben. Die Anmeldung läuft über einen einmaligen E-Mail-Link, ohne Passwort.</p></details>
+      <details><summary>Warum brauche ich ein Konto?</summary><p>Damit Profil, Anweisungen, Erinnerungen und Freunde synchron bleiben. Die Anmeldung läuft über einen einmaligen E-Mail-Link. Kein Passwort.</p></details>
+      <details><summary>Mac oder Linux?</summary><p>Vorerst nur Windows. Mac- und Linux-Versionen sind geplant.</p></details>
       <details><summary>Windows sagt, die App sei unbekannt.</summary><p>Das ist SmartScreen bei einer noch nicht signierten App. „Weitere Informationen“, dann „Trotzdem ausführen“.</p></details>
     </div>
   </section>
+
+  <div class="final reveal">
+    <span class="logo" style="width:64px;height:64px"></span>
+    <h2>Aufsatteln.</h2>
+    <p class="sub" style="margin:14px auto 28px">Ein Installer, etwa 95 MB. Windows 10 und 11.</p>
+    <a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">Für Windows herunterladen</a>
+  </div>
 </main>
 
 <footer>
   <div class="wrap">
-    <div><a class="brand" href="index.html"><span class="logo"></span>WestCode</a><p>Die KI-Coding-App mit kostenlosen Modellen, Schwärmen und einem Hut.</p></div>
+    <div><a class="brand" href="#"><span class="logo"></span>WestCode</a><p>Die KI-Coding-App mit kostenlosen Modellen, Schwärmen und einem Hut.</p></div>
     <div><h5>Produkt</h5><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a></div>
     <div><h5>Rechtliches</h5><a href="datenschutz.html">Datenschutz</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a></div>
     <div><h5>Code</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
   </div>
-  <div class="wrap copy"><span>© <span data-year></span> WestCode</span><span class="mono">gemacht mit 🤠 und Agenten</span></div>
+  <div class="wrap copy"><span>© <span data-year></span> WestCode</span><span class="mono">made with 🤠</span></div>
 </footer>
 <script src="../assets/site.js"></script><script src="../assets/fx.js"></script>
 </body>
