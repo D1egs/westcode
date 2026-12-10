@@ -8,8 +8,8 @@
 <meta name="description" content="WestCode is a desktop app where AI agents write, run and fix your code. Free models, agent swarms, artifacts, themes and pets. For Windows." />
 <meta property="og:title" content="WestCode" />
 <meta property="og:description" content="Build with your agents. Code with your friends." />
-<meta property="og:image" content="assets/icon.png" />
-<script>(function(){var f=location.pathname.split("/").pop()||"index.html";if(new URLSearchParams(location.search).get("lang"))return;var m={"index.html":"de/index.html","privacy.html":"de/datenschutz.html","terms.html":"de/nutzungsbedingungen.html"};if(m[f]&&/^de/i.test(navigator.language||""))location.replace(m[f]);})();</script>
+<meta property="og:image" content="https://d1egs.github.io/westcode/assets/l3.png" />
+<script>(function(){var f=location.pathname.split("/").pop()||"index.html";if(new URLSearchParams(location.search).get("lang"))return;var m={"index.html":"de/index.html","privacy.html":"de/datenschutz.html","terms.html":"de/nutzungsbedingungen.html","changelog.html":"de/changelog.html"};if(m[f]&&/^de/i.test(navigator.language||""))location.replace(m[f]);})();</script>
 <meta name="theme-color" content="#060708" />
 <link rel="icon" href="assets/icon.png" />
 <link rel="stylesheet" href="assets/site.css" /><link rel="stylesheet" href="assets/fx.css" />
@@ -20,22 +20,24 @@
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#"><span class="logo"></span>WestCode</a>
-    <nav><a href="#features">Features</a><a href="#looks">Looks</a><a href="#install">Install</a><a href="#faq">FAQ</a></nav>
+    <nav><a href="#features">Features</a><a href="#looks">Looks</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="changelog.html">Changelog</a></nav>
     <a class="lang" href="de/index.html">Deutsch</a><a class="btn sm primary" href="#install">Download</a>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <span class="pill"><i></i>Free models included · v0.1.0</span>
+    <span class="pill"><i></i>Free models included · <span data-ver>v0.1.0</span></span>
     <div class="hatwrap"><pre class="ascii" id="hat" aria-label="WestCode hat"></pre></div>
     <h1><span class="g">Build with your agents.</span><br />Code with your friends.</h1>
     <p class="lead">A desktop app where AI agents plan, write, run and fix code in your own project folder. No API key needed.</p>
     <div class="cta">
-      <a class="btn primary" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Download for Windows</a>
+      <a class="btn primary" id="heroDl" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg><span data-dltext>Download for Windows</span></a>
       <a class="btn" href="#features">See what it does</a>
     </div>
     <p class="meta">Windows 10 and 11 · 64-bit · No admin rights needed</p>
+    <p class="meta" data-dls hidden></p>
+    <p class="meta osnote" data-osnote hidden>Mac and Linux builds are planned. <a href="https://github.com/D1egs/westcode">Watch on GitHub</a> to hear when they land.</p>
     <div class="shot reveal"><img src="assets/l3.png" alt="WestCode showing its wallpaper gallery" /></div>
   </section>
 
@@ -78,7 +80,7 @@
     <div class="install">
       <div class="reveal">
       <ol class="steps">
-        <li><b class="n">1</b><div><h4>Download the installer</h4><p>One file, about 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">WestCode_0.1.0_x64-setup.exe</a></p></div></li>
+        <li><b class="n">1</b><div><h4>Download the installer</h4><p>One file, about 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe"><span data-fname>WestCode_0.1.0_x64-setup.exe</span></a></p></div></li>
         <li><b class="n">2</b><div><h4>Run it</h4><p>It installs for your user only, no admin rights. If Windows SmartScreen appears, click <i>More info → Run anyway</i>: the app isn't code-signed yet.</p></div></li>
         <li><b class="n">3</b><div><h4>Sign in</h4><p>Enter your email and open the link we send you. No password.</p></div></li>
         <li><b class="n">4</b><div><h4>Pick a folder and ask</h4><p>Open your project and tell the agent what to build.</p></div></li>
@@ -99,6 +101,7 @@
       <details><summary>Where does my code go?</summary><p>Your files stay on your computer. The parts of your code the agent reads are sent to the AI model you picked so it can answer, the same as with any AI coding tool.</p></details>
       <details><summary>Why do I need an account?</summary><p>Your account keeps your profile, custom instructions, memories and friends in sync. Sign-in uses a one-time email link. No password to create or lose.</p></details>
       <details><summary>Mac or Linux?</summary><p>Windows only for now. Mac and Linux builds are planned.</p></details>
+      <details><summary>How does it compare to Claude Code, Cursor or opencode?</summary><p>Honestly: those three are more mature and have bigger teams behind them. Claude Code and Cursor are built around paid plans, and opencode expects you to bring your own API keys. WestCode ships with free models built in, is a desktop app rather than a terminal or editor, and has agent swarms, themes and friends baked in. If you need maximum reliability, pick one of the others. If you want to start for free and have fun doing it, try WestCode.</p></details>
       <details><summary>Windows says the app is unrecognised.</summary><p>That's SmartScreen warning about an app that isn't code-signed yet. Click "More info", then "Run anyway".</p></details>
     </div>
   </section>
@@ -114,7 +117,7 @@
 <footer>
   <div class="wrap">
     <div><a class="brand" href="#"><span class="logo"></span>WestCode</a><p>The AI coding app with free models, swarms and a hat.</p></div>
-    <div><h5>Product</h5><a href="#features">Features</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a></div>
+    <div><h5>Product</h5><a href="#features">Features</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a><a href="changelog.html">Changelog</a></div>
     <div><h5>Legal</h5><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
     <div><h5>Code</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
   </div>

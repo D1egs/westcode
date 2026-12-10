@@ -8,7 +8,7 @@
 <meta name="description" content="WestCode ist eine Desktop-App, in der KI-Agenten deinen Code schreiben, ausführen und reparieren. Kostenlose Modelle, Agenten-Schwärme, Artefakte, Designs. Für Windows." />
 <meta property="og:title" content="WestCode" />
 <meta property="og:description" content="Bau mit deinen Agenten. Programmiere mit deinen Freunden." />
-<meta property="og:image" content="../assets/icon.png" />
+<meta property="og:image" content="https://d1egs.github.io/westcode/assets/l3.png" />
 <meta name="theme-color" content="#060708" />
 <link rel="icon" href="../assets/icon.png" />
 <link rel="stylesheet" href="../assets/site.css" /><link rel="stylesheet" href="../assets/fx.css" />
@@ -19,22 +19,24 @@
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#"><span class="logo"></span>WestCode</a>
-    <nav><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
+    <nav><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Installation</a><a href="#faq">FAQ</a><a href="changelog.html">Changelog</a></nav>
     <a class="lang" href="../index.html?lang=en">English</a><a class="btn sm primary" href="#install">Download</a>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <span class="pill"><i></i>Kostenlose Modelle inklusive · v0.1.0</span>
+    <span class="pill"><i></i>Kostenlose Modelle inklusive · <span data-ver>v0.1.0</span></span>
     <div class="hatwrap"><pre class="ascii" id="hat" aria-label="WestCode-Hut"></pre></div>
     <h1><span class="g">Bau mit deinen Agenten.</span><br />Programmiere mit Freunden.</h1>
     <p class="lead">Eine Desktop-App, in der KI-Agenten Code in deinem eigenen Projektordner planen, schreiben, ausführen und reparieren. Kein API-Schlüssel nötig.</p>
     <div class="cta">
-      <a class="btn primary" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Für Windows herunterladen</a>
+      <a class="btn primary" id="heroDl" href="#install"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg><span data-dltext>Für Windows herunterladen</span></a>
       <a class="btn" href="#features">Was es kann</a>
     </div>
     <p class="meta">Windows 10 und 11 · 64-bit · keine Administratorrechte nötig</p>
+    <p class="meta" data-dls hidden></p>
+    <p class="meta osnote" data-osnote hidden>Mac- und Linux-Versionen sind geplant. <a href="https://github.com/D1egs/westcode">Auf GitHub beobachten</a>, um nichts zu verpassen.</p>
     <div class="shot reveal"><img src="../assets/l3.png" alt="WestCode mit Hintergrund-Galerie" /></div>
   </section>
 
@@ -77,7 +79,7 @@
     <div class="install">
       <div class="reveal">
       <ol class="steps">
-        <li><b class="n">1</b><div><h4>Installer herunterladen</h4><p>Eine Datei, etwa 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">WestCode_0.1.0_x64-setup.exe</a></p></div></li>
+        <li><b class="n">1</b><div><h4>Installer herunterladen</h4><p>Eine Datei, etwa 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe"><span data-fname>WestCode_0.1.0_x64-setup.exe</span></a></p></div></li>
         <li><b class="n">2</b><div><h4>Starten</h4><p>Installiert nur für deinen Benutzer, ohne Administratorrechte. Falls SmartScreen warnt: <i>Weitere Informationen → Trotzdem ausführen</i>. Die App ist noch nicht signiert.</p></div></li>
         <li><b class="n">3</b><div><h4>Anmelden</h4><p>E-Mail eingeben und den Link öffnen, den wir schicken. Kein Passwort.</p></div></li>
         <li><b class="n">4</b><div><h4>Ordner wählen und loslegen</h4><p>Projekt öffnen und dem Agenten sagen, was er bauen soll.</p></div></li>
@@ -98,6 +100,7 @@
       <details><summary>Wohin geht mein Code?</summary><p>Deine Dateien bleiben auf deinem Computer. Die Teile, die der Agent liest, gehen an das gewählte KI-Modell, wie bei jedem KI-Coding-Tool.</p></details>
       <details><summary>Warum brauche ich ein Konto?</summary><p>Damit Profil, Anweisungen, Erinnerungen und Freunde synchron bleiben. Die Anmeldung läuft über einen einmaligen E-Mail-Link. Kein Passwort.</p></details>
       <details><summary>Mac oder Linux?</summary><p>Vorerst nur Windows. Mac- und Linux-Versionen sind geplant.</p></details>
+      <details><summary>Wie schlägt es sich gegen Claude Code, Cursor oder opencode?</summary><p>Ehrlich: Die drei sind ausgereifter und haben größere Teams dahinter. Claude Code und Cursor setzen auf kostenpflichtige Tarife, opencode auf eigene API-Schlüssel. WestCode bringt kostenlose Modelle direkt mit, ist eine Desktop-App statt eines Terminals oder Editors und hat Agenten-Schwärme, Designs und Freunde eingebaut. Wenn du maximale Zuverlässigkeit willst, nimm eines der anderen. Wenn du kostenlos loslegen und Spaß haben willst, probier WestCode.</p></details>
       <details><summary>Windows sagt, die App sei unbekannt.</summary><p>Das ist SmartScreen bei einer noch nicht signierten App. „Weitere Informationen“, dann „Trotzdem ausführen“.</p></details>
     </div>
   </section>
@@ -113,7 +116,7 @@
 <footer>
   <div class="wrap">
     <div><a class="brand" href="#"><span class="logo"></span>WestCode</a><p>Die KI-Coding-App mit kostenlosen Modellen, Schwärmen und einem Hut.</p></div>
-    <div><h5>Produkt</h5><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a></div>
+    <div><h5>Produkt</h5><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a><a href="changelog.html">Changelog</a></div>
     <div><h5>Rechtliches</h5><a href="datenschutz.html">Datenschutz</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a></div>
     <div><h5>Code</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
   </div>

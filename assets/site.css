@@ -124,3 +124,6 @@ footer p { color: var(--faint); font-size: 13.5px; margin: 12px 0 0; max-width: 
 }
 @media (prefers-reduced-motion: reduce) { #rain { display: none; } .reveal { opacity: 1; transform: none; } }
 .lang { color: var(--dim); font-size: 14px; text-decoration: none; margin-right: 14px; } .lang:hover { color: var(--text); }
+
+.osnote { max-width: 460px; margin-left: auto; margin-right: auto; }
+.osnote a, .legal a { color: var(--acc); }
