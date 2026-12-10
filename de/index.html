@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex,nofollow" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WestCode: die KI-Coding-App mit kostenlosen Modellen</title>
+<meta name="description" content="WestCode ist eine Desktop-App, in der KI-Agenten Code planen, schreiben, ausführen und reparieren. Für Windows." />
+<meta name="theme-color" content="#060708" />
+<link rel="icon" href="../assets/icon.png" />
+<link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas><div class="veil"></div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="logo"></span>WestCode</a>
+    <nav><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
+    <a class="lang" href="../index.html?lang=en">English</a>
+    <a class="btn sm primary" href="#install">Herunterladen</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="pill"><i></i>Kostenlose Modelle inklusive · v0.1.0</span>
+    <div><pre class="ascii" id="hat" aria-label="WestCode-Hut"></pre></div>
+    <h1><span class="g">Bau mit deinen Agenten.</span><br />Programmiere mit deinen Freunden.</h1>
+    <p class="lead">WestCode ist eine Desktop-App, in der KI-Agenten direkt in deinem Projektordner planen, schreiben, ausführen und reparieren. Kostenlos starten, ohne API-Schlüssel.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Für Windows herunterladen</a>
+      <a class="btn" href="#features">Was es kann</a>
+    </div>
+    <p class="meta">Windows 10 und 11 · 64-bit · keine Administratorrechte nötig</p>
+    <div class="shot reveal"><img src="../assets/l3.png" alt="WestCode mit Hintergrund-Galerie" /></div>
+  </section>
+
+  <section id="features">
+    <div class="reveal"><span class="kicker">// funktionen</span><h2>Ein Agent, der wirklich liefert.</h2></div>
+    <div class="grid">
+      <div class="card wide reveal"><h3>Kostenlose Modelle integriert</h3><p>DeepSeek und weitere Modelle über Freebuff, sofort nach der Anmeldung. Eigene Schlüssel kannst du jederzeit hinzufügen.</p></div>
+      <div class="card reveal"><h3>Agenten-Schwärme</h3><p>Bei großen Aufgaben teilt der Agent die Arbeit auf mehrere Agenten und Modelle auf.</p></div>
+      <div class="card reveal"><h3>Erst planen, dann bauen</h3><p>Der Planmodus liest deinen Code und schlägt Schritte vor. Nichts ändert sich, bis du zustimmst.</p></div>
+      <div class="card reveal"><h3>Jeden Schritt rückgängig machen</h3><p>Alle geänderten Dateien mit +/− Zählern. Ein Klick stellt alles wieder her.</p></div>
+      <div class="card reveal"><h3>Artefakte</h3><p>Seiten, Spiele und Diagramme des Agenten öffnen sich live neben dem Chat, mit Versionen.</p></div>
+      <div class="card reveal"><h3>Du behältst die Kontrolle</h3><p>Fragen, automatisch bearbeiten oder volle Freigabe: vier Berechtigungsmodi, jederzeit umschaltbar.</p></div>
+    </div>
+  </section>
+
+  <section id="looks">
+    <div class="reveal"><span class="kicker">// looks</span><h2>Mach es zu deinem.</h2><p class="sub">Über 50 Designs, mehr als 30 Live-Hintergründe, Liquid Glass, Icon-Sets, rund 30 Schriften, Effekte und ein paar Geheimnisse.</p></div>
+  </section>
+
+  <section id="install">
+    <div class="reveal"><span class="kicker">// installation</span><h2>In einer Minute startklar.</h2></div>
+    <div class="install">
+      <ol class="steps reveal">
+        <li><b class="n">1</b><div><h4>Installer herunterladen</h4><p>Eine Datei, etwa 95 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_0.1.0_x64-setup.exe">WestCode_0.1.0_x64-setup.exe</a></p></div></li>
+        <li><b class="n">2</b><div><h4>Starten</h4><p>Die Installation gilt nur für deinen Benutzer, ohne Administratorrechte. Falls SmartScreen warnt: <i>Weitere Informationen → Trotzdem ausführen</i> klicken. Die App ist noch nicht signiert.</p></div></li>
+        <li><b class="n">3</b><div><h4>Anmelden</h4><p>E-Mail eingeben und den Link öffnen, den wir schicken. Kein Passwort.</p></div></li>
+        <li><b class="n">4</b><div><h4>Ordner wählen und loslegen</h4><p>Projekt öffnen und dem Agenten sagen, was er bauen soll.</p></div></li>
+      </ol>
+      <div class="reveal">
+        <div class="term"><div class="bar"><i></i><i></i><i></i><span>westcode — erster Start</span></div><pre id="term"></pre></div>
+        <div class="req"><span>Windows 10 / 11</span><span>64-bit</span><span>ca. 300 MB Speicher</span><span>Internet für Modelle</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="reveal"><span class="kicker">// faq</span><h2>Fragen.</h2></div>
+    <div class="faq reveal">
+      <details><summary>Ist es wirklich kostenlos?</summary><p>Ja. WestCode ist kostenlos und enthält kostenlose Modelle über Freebuff. Diese haben faire Nutzungsgrenzen des Anbieters.</p></details>
+      <details><summary>Wohin geht mein Code?</summary><p>Deine Dateien bleiben auf deinem Computer. Die Teile, die der Agent liest, gehen an das gewählte KI-Modell, wie bei jedem KI-Coding-Tool.</p></details>
+      <details><summary>Warum brauche ich ein Konto?</summary><p>Damit Profil, Anweisungen, Erinnerungen und Freunde synchron bleiben. Die Anmeldung läuft über einen einmaligen E-Mail-Link, ohne Passwort.</p></details>
+      <details><summary>Windows sagt, die App sei unbekannt.</summary><p>Das ist SmartScreen bei einer noch nicht signierten App. „Weitere Informationen“, dann „Trotzdem ausführen“.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><a class="brand" href="index.html"><span class="logo"></span>WestCode</a><p>Die KI-Coding-App mit kostenlosen Modellen, Schwärmen und einem Hut.</p></div>
+    <div><h5>Produkt</h5><a href="#features">Funktionen</a><a href="#looks">Looks</a><a href="#install">Download</a><a href="#faq">FAQ</a></div>
+    <div><h5>Rechtliches</h5><a href="datenschutz.html">Datenschutz</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a></div>
+    <div><h5>Code</h5><a href="https://github.com/D1egs/westcode">GitHub</a></div>
+  </div>
+  <div class="wrap copy"><span>© <span data-year></span> WestCode</span><span class="mono">gemacht mit 🤠 und Agenten</span></div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>
