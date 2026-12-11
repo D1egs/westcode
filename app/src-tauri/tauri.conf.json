@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WestCode",
+  "mainBinaryName": "WestCode",
+  "version": "1.2.0",
+  "identifier": "ai.olliecode.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* https://ufdawzjjibwngvlsmzaz.supabase.co wss://ufdawzjjibwngvlsmzaz.supabase.co; img-src 'self' data: blob: http://127.0.0.1:* https://ufdawzjjibwngvlsmzaz.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' about: data: blob: artifact: http://artifact.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "publisher": "WestCode",
+    "shortDescription": "WestCode",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer.nsh",
+        "compression": "lzma"
+      }
+    }
+  }
+}

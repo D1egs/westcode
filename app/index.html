@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WestCode</title>
+    <style>
+/* ===== splash ===== */
+#splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--bg, #211812); transition: opacity .45s ease, visibility .45s; }
+#splash img { width: 112px; filter: invert(1) drop-shadow(0 8px 24px rgb(0 0 0 / .5)); animation: tip 1.4s cubic-bezier(.3,.7,.3,1) both; }
+html[style*="color-scheme: light"] #splash img { filter: drop-shadow(0 8px 20px rgb(0 0 0 / .15)); }
+.wc-logo { display: block; width: 150px; height: 150px; background: var(--accent, #c47d3e); -webkit-mask: url(/icons/ascii-mask.png) center / contain no-repeat; mask: url(/icons/ascii-mask.png) center / contain no-repeat; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent, #c47d3e) 45%, transparent)); }
+html[data-icon="classic"] .wc-logo { -webkit-mask-image: url(/icons/classic.png); mask-image: url(/icons/classic.png); width: 112px; height: 112px; }
+#splash .wc-logo { animation: tip 1.4s cubic-bezier(.3,.7,.3,1) both; }
+#splash b { font: 400 30px 'Rye', Georgia, serif; color: var(--text, #f1e3c8); letter-spacing: .02em; animation: rise .6s .25s ease-out both; }
+#splash i { width: 120px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent, #c47d3e), transparent); background-size: 200% 100%; animation: sweep 1.2s linear infinite; }
+#splash.out { opacity: 0; visibility: hidden; }
+@keyframes tip { 0% { transform: translateY(-30px) rotate(-14deg); opacity: 0; } 60% { transform: translateY(4px) rotate(4deg); opacity: 1; } 100% { transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+html,body{margin:0;background:#211812}
+  </style>
+  </head>
+  <body>
+    <div id="splash"><span class="wc-logo"></span><b>WestCode</b><i></i></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

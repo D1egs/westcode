@@ -1,0 +1,449 @@
+import { snapshot, remember } from './checkpoints';
+// App state: chats, their messages and what the agent is doing right now.
+// The backend's event stream keeps it live; full reloads only happen when a
+// step ends, so long replies never re-download.
+import { createStore, produce, reconcile } from 'solid-js/store';
+import { createSignal } from 'solid-js';
+import * as api from './api';
+import type { RawMessage, RawPart, Session, Model, ModelRef } from './api';
+export { fail };
+import { prefs } from './prefs';
+import { invoke } from '@tauri-apps/api/core';
+import { preamble } from './account';
+import { applyTo, prefixFor } from './instructions';
+import { appPrefixFor, ungive } from './appAgent';
+import { cleanPrompt } from './hidden';
+
+/** chats that should not ping when they finish (swarm agents report through their card) */
+export const quiet = new Set<string>();
+const turnFns: ((sid: string) => void)[] = [];
+export const onTurnDone = (fn: (sid: string) => void) => { turnFns.push(fn); };
+function done(sid: string) {
+  if (document.hasFocus() || quiet.has(sid)) return;
+  if (prefs.notify) {
+    const x = s.sessions.find((y) => y.id === sid);
+    invoke('notify', { title: 'WestCode', body: `${x ? titleOf(x) : 'Your chat'} is ready` }).catch(() => {});
+  }
+  chime();
+}
+function chime() {
+  if (!prefs.sound) return;
+  const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+  o.frequency.setValueAtTime(880, a.currentTime); o.frequency.exponentialRampToValueAtTime(1320, a.currentTime + 0.12);
+  g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.12, a.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.5);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.5); o.onended = () => a.close();
+}
+
+export type Live = { since: number; verb: string };
+
+type AgentNews = 'working' | 'done' | 'error' | 'interrupted';
+const agentFns: ((n: AgentNews) => void)[] = [];
+export const onAgent = (fn: (n: AgentNews) => void) => { agentFns.push(fn); };
+const tell = (n: AgentNews) => agentFns.forEach((f) => f(n));
+
+type State = {
+  sessions: Session[];
+  active: string | null;
+  msgs: Record<string, RawMessage[]>;
+  live: Record<string, Live | undefined>;
+  liveMsg: Record<string, string | undefined>;
+  models: Model[];
+  draftModel: ModelRef | null;
+  online: boolean;
+  /** the folder new chats work in; '' shows chats from every folder */
+  project: string;
+  /** folders you opened, newest first */
+  folders: string[];
+  /** permission requests waiting for an answer, by chat */
+  perms: Record<string, api.Permission[] | undefined>;
+  /** chat / build (code) / plan, for chats not started yet */
+  agent: string;
+  /** names you gave chats (the backend cannot rename) */
+  titles: Record<string, string>;
+  freebuff: api.Freebuff | null;
+};
+
+const savedFolders = (): string[] => { try { return JSON.parse(localStorage.getItem('oc:folders') || '[]'); } catch { return []; } };
+const [s, set] = createStore<State>({
+  sessions: [], active: null, msgs: {}, live: {}, liveMsg: {}, models: [], draftModel: null, online: false,
+  project: localStorage.getItem('oc:project') ?? '', folders: savedFolders(), perms: {},
+  agent: localStorage.getItem('oc:agent') || 'build', freebuff: null, titles: (() => { try { return JSON.parse(localStorage.getItem('oc:titles') || '{}'); } catch { return {}; } })(),
+});
+export const state = s;
+
+const [error, setError] = createSignal<string | null>(null);
+export { error };
+const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+export const clearError = () => setError(null);
+
+let refreshTimer: number | undefined;
+export function refreshSessions(delay = 0) {
+  clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => api.listSessions().then((l) => set('sessions', reconcile(l, { key: 'id' }))).catch(fail), delay);
+}
+
+// back / forward through the chats you opened
+const hist: (string | null)[] = [null];
+let at = 0;
+export const canBack = () => (s.active, at > 0);
+export const canForward = () => (s.active, at < hist.length - 1);
+export function back() { if (at > 0) { at--; open(hist[at], false); } }
+export function forward() { if (at < hist.length - 1) { at++; open(hist[at], false); } }
+
+export const titleOf = (x: Session) => cleanPrompt(s.titles[x.id] || '') || cleanPrompt(x.title || '') || 'New chat';
+export function rename(sid: string, title: string) {
+  title = title.trim();
+  set('titles', sid, title || undefined!);
+  localStorage.setItem('oc:titles', JSON.stringify(s.titles));
+}
+
+/** the agent of the open chat, or the one a new chat will use */
+export const agentNow = () => (s.active && s.sessions.find((x) => x.id === s.active)?.agent) || s.agent;
+export async function pickAgent(agent: string) {
+  set('agent', agent);
+  localStorage.setItem('oc:agent', agent);
+  const sid = s.active;
+  if (sid) {
+    const i = s.sessions.findIndex((x) => x.id === sid);
+    if (i >= 0) set('sessions', i, 'agent', agent);
+    api.setAgent(sid, agent).catch(fail);
+  }
+}
+
+export async function open(sid: string | null, record = true) {
+  if (record && hist[at] !== sid) { hist.splice(at + 1); hist.push(sid); at = hist.length - 1; }
+  set('active', sid);
+  if (sid) loadPerms(sid);
+  if (sid && !s.msgs[sid]) await loadMessages(sid);
+}
+
+// ---- projects: every chat works in one folder ----
+const dirOf = (x: Session) => x.location?.directory || '';
+const same = (a: string, b: string) => a.toLowerCase().replace(/[\\/]+$/, '') === b.toLowerCase().replace(/[\\/]+$/, '');
+
+/** folders that have chats, plus the ones you opened */
+export const projects = (): string[] => {
+  const out: string[] = [];
+  for (const d of [...s.folders, ...s.sessions.map(dirOf)]) if (d && !out.some((o) => same(o, d))) out.push(d);
+  return out;
+};
+export const inProject = (x: Session) => !s.project || same(dirOf(x), s.project);
+
+export function setProject(dir: string) {
+  set('project', dir);
+  import('./commands').then((c) => c.loadProjectCommands(dir || s.sessions[0]?.location?.directory || ''));
+  localStorage.setItem('oc:project', dir);
+  if (dir && !s.folders.some((f) => same(f, dir))) {
+    set('folders', (l) => [dir, ...l].slice(0, 12));
+    localStorage.setItem('oc:folders', JSON.stringify(s.folders));
+  }
+  const cur = s.sessions.find((x) => x.id === s.active);
+  if (cur && !inProject(cur)) set('active', null);
+}
+
+export function forgetFolder(dir: string) {
+  set('folders', (l) => l.filter((f) => !same(f, dir)));
+  localStorage.setItem('oc:folders', JSON.stringify(s.folders));
+  if (same(s.project, dir)) setProject('');
+}
+
+// ---- permission requests ----
+// the permission mode (Settings, or the chip by the composer) answers what it may;
+// the rest become cards in the chat
+async function gate(sid: string, p: api.Permission) {
+  // the whole request goes along: for Freebuff's "execute" calls the code is what matters
+  const resources = [...(p.resources || []), JSON.stringify(p).slice(0, 40000)];
+  const ok = prefs.permMode !== 'manual' && await invoke<boolean>('auto_approve', { mode: prefs.permMode, action: p.action, resources }).catch(() => false);
+  if (ok) { api.replyPermission(sid, p.id, 'once').catch(() => set('perms', sid, (l) => [...(l || []), p])); return; }
+  set('perms', sid, (l) => [...(l || []).filter((x) => x.id !== p.id), p]);
+}
+
+async function loadPerms(sid: string) {
+  try { set('perms', sid, []); for (const p of await api.listPermissions(sid)) gate(sid, p); } catch { /* older backends have none */ }
+}
+
+export async function answer(sid: string, id: string, decision: 'once' | 'always' | 'reject') {
+  set('perms', sid, (l) => (l || []).filter((p) => p.id !== id));
+  try { await api.replyPermission(sid, id, decision); } catch (e) { fail(e); loadPerms(sid); }
+}
+
+/** start following a chat that is not open, so its stream lands in state.msgs */
+export const watch = (sid: string) => (s.msgs[sid] ? Promise.resolve() : loadMessages(sid));
+export async function loadMessages(sid: string) {
+  try { set('msgs', sid, reconcile(await api.listMessages(sid), { key: 'id' })); } catch (e) { fail(e); }
+}
+
+const pending = new Map<string, number>();
+function reloadMessage(sid: string, mid: string) {
+  if (pending.has(mid)) return;
+  pending.set(mid, window.setTimeout(async () => {
+    pending.delete(mid);
+    try { upsert(sid, await api.getMessage(sid, mid)); } catch { /* it may not exist yet */ }
+  }, 250));
+}
+
+function upsert(sid: string, m: RawMessage, at?: number) {
+  if (!s.msgs[sid]) return;
+  const i = s.msgs[sid].findIndex((x) => x.id === m.id);
+  if (i >= 0) set('msgs', sid, i, reconcile(m));
+  else set('msgs', sid, (l) => { if (at != null && at <= l.length) { const c = [...l]; c.splice(at, 0, m); return c; } return [...l, m]; });
+}
+
+/** Streaming deltas go straight into the open assistant message. */
+function part(sid: string, mid: string, kind: 'text' | 'reasoning', ordinal: number, fn: (p: RawPart & { text: string }) => void) {
+  const list = s.msgs[sid];
+  if (!list) return;
+  let i = list.findIndex((x) => x.id === mid);
+  if (i < 0) {
+    upsert(sid, { id: mid, type: 'assistant', time: { created: Date.now() }, content: [] });
+    i = s.msgs[sid].findIndex((x) => x.id === mid);
+  }
+  set('msgs', sid, i, produce((m) => {
+    m.content ??= [];
+    const same = m.content.filter((p) => p.type === kind);
+    let p = same[ordinal] as (RawPart & { text: string }) | undefined;
+    if (!p) { p = kind === 'reasoning' ? { type: 'reasoning', text: '', time: { created: Date.now() } } : { type: 'text', text: '' }; m.content.push(p); }
+    fn(p);
+  }));
+}
+
+const setLive = (sid: string, verb: string | null) =>
+  set('live', sid, verb === null ? undefined : { since: s.live[sid]?.since ?? Date.now(), verb });
+
+// a model that never answers must not leave the chat on "Thinking" forever
+const lastAct: Record<string, number> = {};
+export const stalled: Record<string, boolean> = {};
+const sig: Record<string, string> = {};
+setInterval(() => {
+  for (const sid of Object.keys(s.live)) {
+    if (!s.live[sid]) { delete sig[sid]; continue; }
+    const msgs = s.msgs[sid] || [];
+    const last: any = msgs[msgs.length - 1];
+    // anything changing (thinking included) counts as the model being alive
+    const parts = (last?.content || []) as any[];
+    const k = msgs.length + ':' + parts.length + ':' + parts.reduce((n, c) => n + String(c.text || '').length, 0);
+    if (sig[sid] !== k) { sig[sid] = k; lastAct[sid] = Date.now(); }
+    const answered = last && last.type === 'assistant' && parts.length > 0;
+    if (!answered && Date.now() - Math.max(s.live[sid]!.since, lastAct[sid] || 0) > 90000) {
+      stalled[sid] = true; delete sig[sid];
+      api.interrupt(sid).catch(() => {});
+      setLive(sid, null);
+      dispatchEvent(new CustomEvent('oc:toast', { detail: 'The model didn\u2019t respond. Try another model.' }));
+    }
+  }
+}, 5000);
+
+function onEvent(e: api.BackendEvent) {
+  try { const sid = (e as any)?.properties?.sessionID || (e as any)?.properties?.part?.sessionID || (e as any)?.properties?.info?.sessionID; if (sid) lastAct[sid] = Date.now(); } catch {}
+  const d = e.data || {};
+  const sid: string | undefined = d.sessionID;
+  switch (e.type) {
+    case 'session.created': case 'session.updated': case 'session.deleted': case 'session.title.updated':
+      refreshSessions(200); return;
+    case 'session.inbox.enqueued':
+      if (sid && d.item?.type === 'user') upsert(sid, { id: d.inboxID, type: 'user', time: { created: Date.now() }, text: d.item.payload?.text ?? '', metadata: d.item.payload?.metadata, files: d.item.payload?.files });
+      return;
+    case 'permission.asked':
+      if (sid) gate(sid, d as api.Permission);
+      return;
+    case 'permission.replied':
+      if (sid) set('perms', sid, (l) => (l || []).filter((p) => p.id !== d.requestID));
+      return;
+    case 'session.execution.started': if (sid) { setLive(sid, 'Thinking'); tell('working'); } return;
+    case 'session.step.started': if (sid) { setLive(sid, 'Thinking'); if (d.assistantMessageID) set('liveMsg', sid, d.assistantMessageID); upsert(sid, { id: d.assistantMessageID, type: 'assistant', time: { created: d.started || Date.now() }, model: d.model, content: [] }); } return;
+    case 'session.reasoning.delta': if (sid) { setLive(sid, 'Thinking'); part(sid, d.assistantMessageID, 'reasoning', d.ordinal ?? 0, (p) => { p.text += d.delta; }); } return;
+    case 'session.reasoning.ended': if (sid) part(sid, d.assistantMessageID, 'reasoning', d.ordinal ?? 0, (p) => { p.text = d.text ?? p.text; if (p.type === 'reasoning') p.time = { created: p.time?.created ?? Date.now(), completed: Date.now() }; }); return;
+    case 'session.text.delta': if (sid) { setLive(sid, 'Writing'); part(sid, d.assistantMessageID, 'text', d.ordinal ?? 0, (p) => { p.text += d.delta; }); } return;
+    case 'session.text.ended': if (sid) part(sid, d.assistantMessageID, 'text', d.ordinal ?? 0, (p) => { p.text = d.text ?? p.text; }); return;
+    case 'session.step.ended': if (sid && d.assistantMessageID) reloadMessage(sid, d.assistantMessageID); return;
+    case 'session.execution.succeeded': case 'session.execution.failed': case 'session.execution.interrupted':
+      if (sid) { setLive(sid, null); set('liveMsg', sid, undefined!); if (s.msgs[sid]) loadMessages(sid).then(() => { if (e.type.endsWith('succeeded')) turnFns.forEach((f) => f(sid)); afterTurn(sid, e.type, d); }); refreshSessions(300); if (e.type.endsWith('succeeded')) done(sid); else dispatchEvent(new CustomEvent('oc:turn-failed', { detail: { sid, text: e.type.endsWith('failed') ? String(d?.error?.message || (typeof d?.error === 'string' && d.error) || 'The turn failed.').slice(0, 160) : 'The turn was interrupted.' } })); tell(e.type.endsWith('succeeded') ? 'done' : e.type.endsWith('failed') ? 'error' : 'interrupted'); }
+      return;
+  }
+  if (sid && e.type.startsWith('session.tool')) {
+    setLive(sid, d.name ? `Running ${d.name}` : 'Working');
+    if (d.assistantMessageID) reloadMessage(sid, d.assistantMessageID);
+  }
+}
+
+// a backend that has just started lists no models for a few seconds: keep asking
+export async function loadModels(tries = 15) {
+  for (let i = 0; i < tries; i++) {
+    const list = await api.listModels().catch(() => []);
+    if (list.length) { set('models', list); return; }
+    await new Promise((r) => setTimeout(r, 1000 + i * 500));
+  }
+}
+
+export async function loadFreebuff() {
+  try { set('freebuff', await api.freebuff()); } catch { set('freebuff', null); }
+}
+
+export async function start() {
+  loadFreebuff();
+  setInterval(() => { if (!document.hidden) loadFreebuff(); }, 60_000);
+  // after a dropped connection, events were missed: reload what was running
+  let wasUp = false;
+  api.subscribe(onEvent, (up) => {
+    set('online', up);
+    if (up && wasUp === false && s.active) for (const sid of new Set([s.active, ...Object.keys(s.live).filter((k) => s.live[k])])) loadMessages(sid).catch(() => {});
+    wasUp = up;
+  });
+  refreshSessions();
+  setTimeout(() => import('./commands').then((c) => c.loadProjectCommands(s.project || s.sessions[0]?.location?.directory || '')).catch(() => {}), 2500);
+  try {
+    loadModels();
+    const saved = localStorage.getItem('oc:model');
+    // a new chat uses the model you last picked, else your latest chat's model, else the backend default
+    const recent = (await api.listSessions().catch(() => []))[0]?.model;
+    const def = saved ? JSON.parse(saved) : recent ?? (await api.defaultModel().then((m) => ({ id: m.id, providerID: m.providerID })));
+    set('draftModel', def);
+  } catch (e) { fail(e); }
+}
+
+export const currentModel = (): ModelRef | null =>
+  (s.active && s.sessions.find((x) => x.id === s.active)?.model) || s.draftModel;
+
+export async function pickModel(m: ModelRef) {
+  localStorage.setItem('oc:model', JSON.stringify(m));
+  set('draftModel', m);
+  const sid = s.active;
+  if (sid) {
+    const i = s.sessions.findIndex((x) => x.id === sid);
+    if (i >= 0) set('sessions', i, 'model', m);
+    api.setModel(sid, m).catch(fail);
+  }
+}
+
+export type SendOpts = {
+  /** sent by the app itself (retry, continue), not by you */
+  auto?: boolean;
+  /** what your bubble shows when the text sent is longer (slash commands, preferences) */
+  display?: string;
+  /** Agent Team seat to use instead of guessing */
+  seat?: 'hard' | 'ask' | 'fix';
+};
+
+// ---- keeping weak models going ----
+// After a turn: retry once or twice when it failed for a passing reason, nudge the
+// model on when it stopped with its task list unfinished or mid-sentence, and
+// compact the chat before it runs out of room. Limited per message you send.
+const nudges: Record<string, number> = {};
+const CONTEXT_LIMIT = 128_000;
+async function afterTurn(sid: string, type: string, d: any) {
+  // send() works on the open chat; never nudge one you've left
+  if (!prefs.autoContinue || s.active !== sid) return;
+  const n = nudges[sid] ?? 0;
+  const msgs = s.msgs[sid] || [];
+  const last = [...msgs].reverse().find((m) => m.type === 'assistant');
+  if (type.endsWith('failed')) {
+    const err = String(d?.error?.message || d?.error || last?.error?.message || '');
+    const syntax = /plain JavaScript|SyntaxError|Unexpected token/i.test(err);
+    const passing = syntax || /429|rate|overload|timeout|timed out|5\d\d|ECONN|network|temporar/i.test(err);
+    if (!passing || n >= 2) return;
+    nudges[sid] = n + 1;
+    await new Promise((r) => setTimeout(r, syntax ? 800 : 4000 * (n + 1)));
+    return send(syntax
+      ? 'Your last tool call failed with a syntax error. Do it again with plain JavaScript strings only: no backticks or template literals; join lines with "\\n".'
+      : 'The last step failed for a temporary reason. Continue where you left off.', [], { display: '↻ Retrying', auto: true });
+  }
+  if (!type.endsWith('succeeded')) return;
+  const { contextTokens, compact } = await import('./agentx');
+  // compacting only happens when the user asks for it (/compact or the Compact button)
+  void contextTokens; void compact;
+  if (n >= 2) return;
+  const todos = (await import('./feed')).latestTodos(msgs);
+  const open = !!todos?.some((t) => t.status !== 'completed');
+  const text = (last?.content || []).filter((p: any) => p.type === 'text').map((p: any) => p.text).join('\n').trim();
+  const trailing = /(let me|now i'?ll|next,? i'?ll|i will now|i'll now|ich werde jetzt|als nächstes)[^.!?\n]*[:.]?\s*$/i.test(text.slice(-160)) || /:\s*$/.test(text);
+  if (!open && !trailing) return;
+  nudges[sid] = n + 1;
+  return send(open ? 'Continue with the remaining tasks until everything is done and verified.' : 'Continue.', [], { display: '↻ Continue', auto: true });
+}
+
+const parseModel = (key: string): ModelRef | null => { const i = key.indexOf('/'); return i > 0 ? { providerID: key.slice(0, i), id: key.slice(i + 1) } : null; };
+
+export async function send(text: string, files: string[] = [], opts: SendOpts = {}) {
+  text = text.trim();
+  if (!opts.auto && s.active) nudges[s.active] = 0;
+  if (!text && !files.length) return;
+  if (!text) text = files.length === 1 ? 'Look at the attached file.' : 'Look at the attached files.';
+  const shown = opts.display ?? text;
+  clearError();
+  try {
+    // Agent Team: light messages go to a light model, decided locally in Rust
+    let teamModel: ModelRef | null = null;
+    if (prefs.team) {
+      const seat = opts.seat ?? (await invoke<'hard' | 'ask' | 'fix' | null>('classify', { text: shown }).catch(() => null));
+      teamModel = seat ? parseModel(prefs.seats[seat]) : null;
+      if (seat) setTeamNote(`${{ hard: 'Architect', ask: 'Explainer', fix: 'Fixer' }[seat]} · ${teamModel ? (s.models.find((m) => m.id === teamModel!.id && m.providerID === teamModel!.providerID)?.name || teamModel.id) : 'current model'}`);
+    }
+    let sid = s.active;
+    let first = false;
+    if (!sid) {
+      // a new chat works in the chosen folder, else the folder of your latest chat
+      const loc = s.project ? { directory: s.project } : s.sessions[0]?.location;
+      const ses = await api.createSession({ location: loc, model: teamModel ?? s.draftModel ?? undefined, agent: s.agent });
+      set('msgs', ses.id, []);
+      set('sessions', (l) => [ses, ...l]);
+      sid = ses.id;
+      set('active', sid);
+      first = true;
+    } else if (teamModel) {
+      const cur = s.sessions.find((x) => x.id === sid)?.model;
+      if (!cur || cur.id !== teamModel.id || cur.providerID !== teamModel.providerID) {
+        await api.setModel(sid, teamModel);
+        const i = s.sessions.findIndex((x) => x.id === sid);
+        if (i >= 0) set('sessions', i, 'model', teamModel);
+      }
+    }
+    // show your message at once; the real one replaces it
+    tmpId = 'tmp-' + Date.now();
+    set('msgs', sid, (l) => [...(l || []), { id: tmpId!, type: 'user', time: { created: Date.now() }, text: shown, files: files.map((f) => ({ name: f.split(/[\\/]/).pop() || f, path: f })) } as any]);
+    tmpSid = sid;
+    const cpP = snapshot(s.sessions.find((x) => x.id === sid)?.location?.directory || s.project || undefined);
+    // your custom instructions travel with every message's chat
+    await applyTo(sid);
+    // your profile (what to call you, instructions, memories) leads the first message
+    const pre = (first ? await preamble() : '') + (await appPrefixFor(sid)) + prefixFor(sid);
+    sending = sid;
+    const body = pre + text;
+    const at = (s.msgs[sid] || []).findIndex((x) => x.id === tmpId);
+    if (first) rename(sid, cleanPrompt(shown).replace(/\s+/g, ' ').slice(0, 60));
+    setLive(sid, 'Thinking');
+    const cp = await cpP;
+    const u = await api.prompt(sid, body, files, body !== shown ? { displayText: shown } : undefined);
+    // the enqueue event may already have put this message in; keep one, in the place it was sent
+    const dup = (s.msgs[sid] || []).findIndex((x, i) => i >= at && x.type === 'user' && x.id !== u.id && (x.metadata?.displayText ?? x.text) === shown);
+    if (dup >= 0) set('msgs', sid, (l) => l.filter((_, i) => i !== dup));
+    dropTmp();
+    remember(sid, u.id, cp);
+    upsert(sid, { id: u.id, type: 'user', time: { created: u.time?.created ?? Date.now() }, text: body, metadata: body !== shown ? { displayText: shown } : undefined, files: files.map((f) => ({ name: api.baseName(f) })) }, at);
+  } catch (e) {
+    // the note never arrived: send it again next time
+    dropTmp();
+    if (sending) ungive(sending);
+    if (s.active) setLive(s.active, null);
+    fail(e);
+  }
+  sending = null;
+}
+let sending: string | null = null;
+let tmpId: string | null = null, tmpSid: string | null = null;
+function dropTmp() { if (tmpId && tmpSid) { const id = tmpId; set('msgs', tmpSid, (l) => (l || []).filter((x) => x.id !== id)); } tmpId = tmpSid = null; }
+
+const [teamNote, setTeamNoteRaw] = createSignal<string | null>(null);
+let noteTimer = 0;
+function setTeamNote(t: string) { setTeamNoteRaw(t); clearTimeout(noteTimer); noteTimer = window.setTimeout(() => setTeamNoteRaw(null), 2600); }
+export { teamNote };
+
+export async function stop() {
+  const sid = s.active;
+  if (sid) api.interrupt(sid).catch(fail);
+}
+
+export async function remove(sid: string) {
+  await api.deleteSession(sid).catch(fail);
+  set('sessions', (l) => l.filter((x) => x.id !== sid));
+  if (s.active === sid) set('active', null);
+}
