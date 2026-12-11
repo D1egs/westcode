@@ -35,6 +35,25 @@
     try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
     return d;
   };
+  // release notes are Markdown: headings, lists, quotes, tables, bold, code and links
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (m, a, u) => `<a href="${/^https:\/\/(github\.com|d1egs\.github\.io)\//.test(u.replace(/&amp;/g, '&')) ? u : '#'}">${a}</a>`);
+  const md = (src) => {
+    const L = src.replace(/\r/g, '').split('\n'); let out = '', list = false, tbl = [];
+    const flush = () => { if (list) { out += '</ul>'; list = false; } if (tbl.length) { out += '<div class="tw"><table>' + tbl.filter((r) => !/^\|?\s*:?-+/.test(r)).map((r, i) => '<tr>' + r.replace(/^\||\|$/g, '').split('|').map((c) => `<${i ? 'td' : 'th'}>${inline(c.trim())}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table></div>'; tbl = []; } };
+    for (const l of L) {
+      if (/^\s*\|/.test(l)) { if (list) { out += '</ul>'; list = false; } tbl.push(l.trim()); continue; }
+      if (tbl.length) flush();
+      let m;
+      if ((m = /^(#{1,4})\s+(.*)/.exec(l))) { flush(); const n = Math.min(4, m[1].length + 1); if (m[1].length > 1) out += `<h${n}>${inline(m[2])}</h${n}>`; }
+      else if ((m = /^\s*[-*]\s+(.*)/.exec(l))) { if (!list) { out += '<ul>'; list = true; } out += `<li>${inline(m[1])}</li>`; }
+      else if ((m = /^>\s?(.*)/.exec(l))) { flush(); out += `<blockquote>${inline(m[1])}</blockquote>`; }
+      else if (/^\s*-{3,}\s*$/.test(l)) flush();
+      else if (l.trim()) { flush(); out += `<p>${inline(l)}</p>`; }
+      else flush();
+    }
+    flush(); return out;
+  };
   const isExe = (a) => /\.exe$/i.test(a.name || '');
 
   /* OS detection: non-Windows visitors get pointed to the FAQ */
@@ -66,9 +85,9 @@
     if (box && rels.length) {
       box.innerHTML = rels.map((r) => {
         const date = r.published_at ? new Date(r.published_at).toLocaleDateString(DE ? 'de-DE' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-        const body = r.body ? '<p>' + esc(r.body).replace(/\r?\n/g, '<br />') + '</p>' : '';
+        const body = md(r.body || '');
         const assets = (r.assets || []).map((a) => `<li><a href="${esc(safeUrl(a.browser_download_url))}">${esc(a.name)}</a> · ${esc(fmtSize(a.size || 0))}</li>`).join('');
-        return `<h2>${esc(r.name || r.tag_name)}</h2><p class="stand">${esc(r.tag_name)}${date ? ' · ' + esc(date) : ''}${r.prerelease ? ' · pre-release' : ''}</p>${body}${assets ? '<ul>' + assets + '</ul>' : ''}`;
+        return `<section><h2>${esc(r.name || r.tag_name)}</h2><p class="stand">${esc(r.tag_name)}${date ? ' · ' + esc(date) : ''}${r.prerelease ? ' · pre-release' : ''}</p>${body}${assets ? '<ul>' + assets + '</ul>' : ''}</section>`;
       }).join('');
     }
   }).catch(() => {});

@@ -4,177 +4,70 @@
 <meta charset="utf-8" />
 <meta name="robots" content="noindex,nofollow" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>WestCode: the AI coding app with free models</title>
-<meta name="description" content="WestCode is a desktop app where AI agents write, run and fix your code. Free models, agent swarms, artifacts, themes and pets. For Windows." />
+<title>WestCode: AI agents that code, for free</title>
+<meta name="description" content="WestCode is a desktop app where AI agents plan, write, run and fix your code. Free models, computer use, browser use, a terminal, checkpoints, themes and pets. For Windows." />
 <meta property="og:title" content="WestCode" />
-<meta property="og:description" content="Build with your agents. Code with your friends." />
+<meta property="og:description" content="A desktop app where AI agents plan, write, run and fix code in your own project folder. Free models included, no API key needed." />
 <meta property="og:image" content="https://d1egs.github.io/westcode/assets/l3.png" />
 <script>(function(){var f=location.pathname.split("/").pop()||"index.html";if(new URLSearchParams(location.search).get("lang"))return;var m={"index.html":"de/index.html","privacy.html":"de/datenschutz.html","terms.html":"de/nutzungsbedingungen.html","changelog.html":"de/changelog.html"};if(m[f]&&/^de/i.test(navigator.language||""))location.replace(m[f]);})();</script>
-<meta name="theme-color" content="#08090a" />
+<meta name="theme-color" content="#1f1510" />
 <link rel="icon" href="assets/icon.png" />
+<link rel="preload" href="assets/rye.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="assets/site.css?v=2" />
-<script src="assets/site.js?v=2" defer></script>
+<link rel="stylesheet" href="assets/west.css?v=1" />
+<script src="assets/site.js?v=3" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="WestCode"><span class="logo" aria-hidden="true"></span>WestCode</a>
-    <nav aria-label="Main"><a href="#features">Features</a><a href="#how">How it works</a><a href="changelog.html">Changelog</a><a href="#faq">FAQ</a></nav>
-    <div class="right">
-      <a class="lang" href="de/index.html" hreflang="de">Deutsch</a>
-      <a class="gh" href="https://github.com/D1egs/westcode" aria-label="GitHub"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-5-2"/></svg></a>
-      <a class="btn sm primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe">Download</a>
-    </div>
-  </div>
-</header>
-
+<a class="skip" href="#main">Skip</a>
+<header class="nav"><div class="in">
+<a class="brand" href="#top" aria-label="WestCode"><span class="logo" aria-hidden="true"></span>WestCode</a>
+<nav aria-label="Main"><a href="#features">Features</a><a href="#how">How it works</a><a href="changelog.html">Changelog</a><a href="#faq">FAQ</a></nav>
+<div class="right" style="display:flex;align-items:center;gap:16px"><a class="lang" href="de/index.html">Deutsch</a><a class="gh" href="https://github.com/D1egs/westcode" aria-label="GitHub"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-5-2"/></svg></a><a class="btn sm primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe">Download</a></div>
+</div></header>
 <main id="main">
-  <div class="wrap">
-  <section class="hero" id="top">
-    <a class="badge rise" href="changelog.html"><span class="dot"></span><span data-ver>v0.1.0</span> is out <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-    <h1 class="rise">Build with your agents.<br />Code with your friends.</h1>
-    <p class="lead rise">A desktop app where AI agents plan, write, run and fix code in your own project folder. Free models included, no API key needed.</p>
-    <div class="cta rise">
-      <a class="btn primary dl" id="heroDl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span data-dltext>Download for Windows</span></a>
-      <a class="btn" href="https://github.com/D1egs/westcode"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-5-2"/></svg>View on GitHub</a>
-    </div>
-    <p class="meta rise"><span data-ver>v0.1.0</span><span>Free</span><span>Windows 10/11</span><span data-dls hidden></span></p>
-    <p class="osnote" data-osnote hidden>Mac and Linux builds are planned. <a href="https://github.com/D1egs/westcode">Watch on GitHub</a> to hear when they land.</p>
+<section class="hero" id="top">
+<img class="bg" src="assets/bg-topo.webp" alt="" fetchpriority="high" />
+<div class="copy">
+<a class="badge" href="changelog.html"><i></i><span data-ver>v1.2.0</span> is out: computer use, 6 MB installer, auto update <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+<h1>Build with your agents.</h1>
+<p class="lead">A desktop app where AI agents plan, write, run and fix code in your own project folder. Free models included, no API key needed.</p>
+<div class="cta"><a class="btn primary dl" id="heroDl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span data-dltext>Download for Windows</span></a><a class="btn" href="https://github.com/D1egs/westcode"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-5-2"/></svg>View on GitHub</a></div>
+<p class="meta"><span data-ver>v1.2.0</span><span>Free</span><span>6 MB installer</span><span>Windows 10/11</span><span data-dls hidden></span></p>
+<p class="osnote" data-osnote hidden>Mac and Linux builds are planned. <a href="https://github.com/D1egs/westcode">Watch on GitHub</a> to hear when they land.</p>
+</div>
+<figure class="shot hero-shot"><img src="assets/shot-chat.webp" width="1600" height="1000" alt="WestCode in the Saloon theme: the agent built a todo app, its steps folded into one line, with 3 files changed" /></figure>
+</section>
 
-    <div class="mock-wrap">
-      <div class="mock" role="img" aria-label="WestCode app window: a chat where the agent writes index.html (+48 −0) and app.js (+112 −0), edits styles.css and runs the tests, next to a task list.">
-        <div class="titlebar"><span class="logo"></span><span class="t">WestCode — todo-app</span><span class="ctl"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></div>
-        <div class="body">
-          <aside class="side">
-            <div class="new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New chat</div>
-            <div class="lbl">Today</div>
-            <div class="it on">Build a todo app</div>
-            <div class="it">Fix login redirect</div>
-            <div class="it">Refactor API client</div>
-            <div class="lbl">This week</div>
-            <div class="it">Landing page copy</div>
-            <div class="it">Dark mode toggle</div>
-          </aside>
-          <div class="chat">
-            <div class="msg-u">Build me a todo app with local storage and tests.</div>
-            <div class="msg-a">Sure. I will set up the markup, add the app logic, style it and run the tests.</div>
-            <div class="tools">
-              <div class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><b>Write</b><span class="f">index.html</span><span class="d"><span class="add">+48</span><span class="del">−0</span></span></div>
-              <div class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><b>Write</b><span class="f">app.js</span><span class="d"><span class="add">+112</span><span class="del">−0</span></span></div>
-              <div class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><b>Edit</b><span class="f">styles.css</span><span class="d"><span class="add">+21</span><span class="del">−6</span></span></div>
-              <div class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg><b>Bash</b><span class="f">npm test</span><span class="d ok">12 passed</span></div>
-            </div>
-            <div class="msg-a">Done. Open <code>index.html</code> to try it.<span class="caret"></span></div>
-            <div class="composer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>Ask anything, @ to mention a file</span><span class="chip">Freebuff · DeepSeek</span><span class="send"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></span></div>
-          </div>
-          <aside class="tasks">
-            <h4>Tasks</h4>
-            <div class="task done"><span class="bx"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Scaffold markup</span></div>
-            <div class="task done"><span class="bx"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Write app logic</span></div>
-            <div class="task run"><span class="bx"></span><span>Style the list</span></div>
-            <div class="task"><span class="bx"></span><span>Run test suite</span></div>
-            <div class="agents">
-              <div><i></i>Agent 1 · styles.css</div>
-              <div><i></i>Agent 2 · tests</div>
-              <div><i class="idle"></i>Agent 3 · idle</div>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="band"><div class="in facts"><div><b>6 MB</b><span>installer; the engine downloads once</span></div><div><b>Free</b><span>models built in, no API key</span></div><div><b>50+</b><span>themes, plus 30+ live wallpapers</span></div><div><b>0 s</b><span>to update: it updates itself</span></div></div></section>
 
-  <div class="strip reveal" aria-label="Highlights">
-    <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>Free models</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Agent swarms</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>Memory</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>50+ themes</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Files stay local</span>
-  </div>
+<section class="band" id="features" style="padding-top:0"><div class="in">
+<div class="head"><h2>Agents that do the work.</h2><p>The basics done properly, plus a few things other tools do not have.</p></div>
+<div class="spread"><div><h3>Every look you want.</h3><p>Over 50 themes that change the whole app, not just its colours: VS Code, Vercel, GitHub, Claude Code, Codex, Dracula, Nord, Catppuccin and a few Western ones. Or type /maketheme and let the agent design one.</p><ul><li>Studio, editor, minimal, terminal and Western styles</li><li>Seasonal themes: Christmas, Halloween, Summer</li><li>/maketheme sunset over the desert</li></ul></div><figure class="shot"><img src="assets/shot-themes.webp" width="1600" height="1000" loading="lazy" alt="The WestCode theme gallery with Christmas, Halloween, Claude Code, Codex, VS Code and Vercel themes" /></figure></div>
+<div class="spread flip"><div><h3>Wallpapers that move.</h3><p>Over 30 live wallpapers at 120 fps, from Topography and Fireflies to Neon Grid and Matrix Rain. Use your own image or video, or let the agent make one with /makewallpaper.</p><ul><li>Live WebGL scenes that pause when you look away</li><li>Your own picture or video</li><li>Liquid glass, blur, grain and dim controls</li></ul></div><figure class="shot"><img src="assets/shot-walls.webp" width="1600" height="1000" loading="lazy" alt="The WestCode wallpaper gallery: Topography, Galaxy, Fireflies, Neon Grid, Lava Lamp and more" /></figure></div>
+<div class="grid"><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Computer and browser use</h3><p>The agent takes screenshots, clicks, types and scrolls, and drives a real browser to test its work.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>Terminal and checkpoints</h3><p>PowerShell tabs under the chat, and a checkpoint before every message you can roll back to.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>/makepet</h3><p>Ask for a pet and the agent draws one for your desktop. /maketheme and /makewallpaper too.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>Free models</h3><p>DeepSeek and more through Freebuff, ready right away. Bring your own keys any time.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M7 17l4-4M17 17l-4-4"/></svg>Agent swarms</h3><p>Big tasks are split across several agents and models at once.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Plan, then build</h3><p>Plan mode reads your code and proposes steps. Nothing changes until you say go.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>Side chat and tasks</h3><p>Ask a quick question on the side while the main chat keeps working.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>Undo any turn</h3><p>See every file the agent touched with +/− counts, and put it back in one click.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>Artifacts</h3><p>Pages, games and charts open live beside the chat, with versions.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>Offline or online</h3><p>Use it with no account at all, or sign in to keep a profile and code with friends.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Auto update</h3><p>New versions install themselves. Your chats, pets and settings are kept.</p></div><div><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>Everything else</h3><p>Slash commands, @file mentions, image paste, MCP servers, usage per model and a context meter.</p></div></div>
+</div></section>
 
-  <section id="features">
-    <div class="head reveal">
-      <span class="kicker">Features</span>
-      <h2>Agents that write, run and fix code.</h2>
-      <p class="sub">The basics done properly, plus a few things other tools do not have.</p>
-    </div>
-    <div class="bento">
-      <article class="card w3 reveal">
-        <div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></div><h3>Free models, built in</h3><p>DeepSeek and other models through Freebuff, ready the moment you sign in. Bring your own keys when you want more.</p>
-        <div class="vis models"><span class="free">DeepSeek · free</span><span class="free">Freebuff · free</span><span>Claude</span><span>GPT</span><span>Gemini</span><span>Your own key</span></div>
-      </article>
-      <article class="card w3 reveal">
-        <div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><h3>Agent swarms</h3><p>Ask for something big and the work is split across several agents and models at once.</p>
-        <div class="vis swarm">
-          <div><i></i>frontend<span class="bar" style="--w:100%"><b></b></span></div>
-          <div><i></i>api<span class="bar" style="--w:70%"><b></b></span></div>
-          <div><i></i>tests<span class="bar" style="--w:35%"><b></b></span></div>
-        </div>
-      </article>
-      <article class="card reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></div><h3>Plan, then build</h3><p>Plan mode reads your code and proposes steps. Nothing changes until you say go.</p></article>
-      <article class="card reveal">
-        <div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></div><h3>Undo any turn</h3><p>See every file the agent touched with +/− counts. One click puts it all back.</p>
-        <div class="vis diff"><div class="m">- &lt;button&gt;Add&lt;/button&gt;</div><div class="p">+ &lt;button class="primary"&gt;Add&lt;/button&gt;</div></div>
-      </article>
-      <article class="card reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>You stay in control</h3><p>Ask, auto-edit or full bypass: four permission modes, switchable any time.</p></article>
-      <article class="card reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/></svg></div><h3>Artifacts</h3><p>Pages, games and charts the agent makes open live beside the chat, with versions.</p></article>
-      <article class="card reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></div><h3>Memory and friends</h3><p>Your profile, instructions and memories follow you. Invite friends into a chat.</p></article>
-      <article class="card reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></div><h3>Branch any chat</h3><p>Fork a conversation from any reply and try a different direction.</p></article>
-      <article class="card w3 reveal">
-        <div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></div><h3>Make it yours</h3><p>50+ themes, 30+ live wallpapers, liquid glass, icon packs, 30 fonts and a pet that lives on your desktop.</p>
-        <div class="vis swatches" aria-hidden="true"><i style="background:#1e1e2e"></i><i style="background:#282a36"></i><i style="background:#0d1117"></i><i style="background:#f5f5f4"></i><i style="background:#4ade80"></i><i style="background:#c4a7e7"></i></div>
-      </article>
-      <article class="card w3 reveal"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></div><h3>Everything else</h3><p>Slash commands, @file mentions, image paste, MCP servers, usage stats, a context meter, queued messages and notifications.</p></article>
-    </div>
-    <div class="looks">
-      <figure class="reveal"><img src="assets/l1.png" width="1280" height="820" loading="lazy" decoding="async" alt="WestCode theme picker with a grid of colour themes" /><figcaption>Themes: VS Code, GitHub, Vercel, Catppuccin, Dracula and dozens more.</figcaption></figure>
-      <figure class="reveal"><img src="assets/l3.png" width="1280" height="820" loading="lazy" decoding="async" alt="WestCode showing its wallpaper gallery" /><figcaption>Live wallpapers and liquid glass. Try typing <code>yeehaw</code>.</figcaption></figure>
-    </div>
-  </section>
+<section class="band how" id="how"><div class="in">
+<div class="head"><h2>Up and running in a minute.</h2><p>No admin rights, no API key, no credit card.</p></div>
+<ol class="steps"><li><h3>Download</h3><p>One installer, about 6 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><span data-fname>WestCode_1.2.0_x64-setup.exe</span></a></p></li><li><h3>Install and choose</h3><p>Pick Offline (no account) or Online. If SmartScreen appears, click <i>More info</i>, then <i>Run anyway</i>: the app is not code-signed yet.</p></li><li><h3>Open a folder and ask</h3><p>Pick your project and tell the agent what to build. It plans, writes, runs and fixes until it is done.</p></li></ol>
+<div class="req"><span>Windows 10 / 11, 64-bit</span><span>About 300 MB disk</span><span>No admin rights</span><span>Internet for models</span></div>
+</div></section>
 
-  <section id="how">
-    <div class="head reveal">
-      <span class="kicker">How it works</span>
-      <h2>Up and running in a minute.</h2>
-      <p class="sub">No admin rights, no API key, no credit card.</p>
-    </div>
-    <ol class="steps">
-      <li class="reveal"><span class="n">1</span><h3>Download</h3><p>One installer, about 6 MB. <a class="dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><span data-fname>WestCode_1.2.0_x64-setup.exe</span></a></p></li>
-      <li class="reveal"><span class="n">2</span><h3>Install and sign in</h3><p>It installs for your user only. Sign in with a one-time email link. If SmartScreen appears, click <i>More info</i>, then <i>Run anyway</i>: the app is not code-signed yet.</p></li>
-      <li class="reveal"><span class="n">3</span><h3>Open a folder and ask</h3><p>Pick your project and tell the agent what to build. It plans, writes, runs and fixes until it is done.</p></li>
-    </ol>
-    <div class="req reveal"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Windows 10 / 11, 64-bit</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>About 300 MB disk</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No admin rights</span><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Internet for models</span></div>
-  </section>
+<section class="band" id="faq"><div class="in">
+<div class="head"><h2>Questions and answers</h2></div>
+<div class="faq"><details><summary>Is it really free?</summary><p>Yes. Freebuff models have fair-use limits set by the provider. You can add your own API keys for other models.</p></details><details><summary>Do I need an account?</summary><p>No. Choose Offline in the installer and everything stays on your PC. Choose Online for a profile, memories and friends; you can switch any time in Settings.</p></details><details><summary>Where does my code go?</summary><p>Your files stay on your computer. The parts the agent reads are sent to the AI model you picked so it can answer, the same as with any AI coding tool.</p></details><details><summary>Can the agent really control my computer?</summary><p>Only while WestCode is open, and only when it uses its computer tools in a chat you started. You see every step it takes, and the permission mode decides what needs your OK.</p></details><details><summary>How does it compare to Claude Code, Cursor or opencode?</summary><p>Honestly: those three are more mature and have bigger teams. Claude Code and Cursor are built around paid plans, and opencode expects your own API keys. WestCode ships with free models, is a desktop app rather than a terminal or editor, and has swarms, themes and pets baked in. If you need maximum reliability, pick one of the others. If you want to start for free and have fun doing it, try WestCode.</p></details><details><summary>Mac or Linux?</summary><p>Windows only for now. Mac and Linux builds are planned.</p></details><details><summary>Windows says the app is unrecognised.</summary><p>That is SmartScreen warning about an app that is not code-signed yet. Click “More info”, then “Run anyway”.</p></details></div>
+</div></section>
 
-  <section id="faq">
-    <div class="head center reveal"><span class="kicker">FAQ</span><h2>Questions and answers</h2></div>
-    <div class="faq reveal">
-      <details><summary>Is it really free?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Yes. Freebuff models have fair-use limits set by the provider. You can add your own API keys for other models.</p></details>
-      <details><summary>Where does my code go?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Your files stay on your computer. The parts of your code the agent reads are sent to the AI model you picked so it can answer, the same as with any AI coding tool.</p></details>
-      <details><summary>Why do I need an account?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Your account keeps your profile, custom instructions, memories and friends in sync. Sign-in uses a one-time email link, so there is no password to create or lose. Sign in with Discord, Google or email.</p></details>
-      <details><summary>Mac or Linux?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Windows only for now. Mac and Linux builds are planned.</p></details>
-      <details><summary>How does it compare to Claude Code, Cursor or opencode?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Honestly: those three are more mature and have bigger teams behind them. Claude Code and Cursor are built around paid plans, and opencode expects you to bring your own API keys. WestCode ships with free models built in, is a desktop app rather than a terminal or editor, and has agent swarms, themes and friends baked in. If you need maximum reliability, pick one of the others. If you want to start for free and have fun doing it, try WestCode.</p></details>
-      <details><summary>Windows says the app is unrecognised.<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>That is SmartScreen warning about an app that is not code-signed yet. Click "More info", then "Run anyway".</p></details>
-    </div>
-  </section>
-
-  <div class="final reveal">
-    <span class="logo" aria-hidden="true"></span>
-    <h2>Start building for free.</h2>
-    <p class="sub">One installer, about 6 MB. Windows 10 and 11.</p>
-    <div class="cta"><a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>Download for Windows</a><a class="btn" href="https://github.com/D1egs/westcode/releases">All releases</a></div>
-  </div>
-  </div>
+<section class="band final"><div class="in">
+<span class="logo" aria-hidden="true"></span>
+<h2>Ride out and build something.</h2><p>Free, 6 MB, and it keeps itself up to date.</p>
+<div class="cta"><a class="btn primary dl" href="https://github.com/D1egs/westcode/releases/latest/download/WestCode_1.2.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>Download for Windows</a><a class="btn" href="https://github.com/D1egs/westcode/releases">All releases</a></div>
+</div></section>
 </main>
-
-<footer>
-  <div class="wrap">
-    <div class="cols">
-      <div><a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>WestCode</a><p>The AI coding app with free models, agent swarms and a hat.</p></div>
-      <div><h5>Product</h5><a href="#features">Features</a><a href="#how">How it works</a><a href="changelog.html">Changelog</a><a href="#faq">FAQ</a></div>
-      <div><h5>Legal</h5><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
-      <div><h5>Resources</h5><a href="https://github.com/D1egs/westcode">GitHub</a><a href="https://github.com/D1egs/westcode/releases">All releases</a><a href="de/index.html" hreflang="de">Deutsch</a></div>
-    </div>
-    <div class="copy"><span>© <span data-year>2026</span> WestCode</span><span>Made for Windows</span></div>
-  </div>
-</footer>
+<footer><div class="in">
+<a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>WestCode</a>
+<a href="changelog.html">Changelog</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/D1egs/westcode">GitHub</a><a href="de/index.html">Deutsch</a>
+<small>© <span data-year>2026</span> WestCode · The AI coding app with free models, agent swarms and a hat.</small>
+</div></footer>
 </body>
 </html>
