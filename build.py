@@ -73,7 +73,12 @@ def page(t):
 <meta name="description" content="{html.escape(t['desc'])}" />
 <meta property="og:title" content="WestCode" />
 <meta property="og:description" content="{html.escape(t['lead'])}" />
-<meta property="og:image" content="https://d1egs.github.io/westcode/assets/l3.png" />
+<meta property="og:image" content="https://d1egs.github.io/westcode/assets/og.png?v=1" />
+<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+<meta property="og:site_name" content="WestCode" /><meta property="og:type" content="website" />
+<meta property="og:url" content="https://d1egs.github.io/westcode/" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://d1egs.github.io/westcode/assets/og.png?v=1" />
 {'<script>(function(){var f=location.pathname.split("/").pop()||"index.html";if(new URLSearchParams(location.search).get("lang"))return;var m={"index.html":"de/index.html","privacy.html":"de/datenschutz.html","terms.html":"de/nutzungsbedingungen.html","changelog.html":"de/changelog.html"};if(m[f]&&/^de/i.test(navigator.language||""))location.replace(m[f]);})();</script>' if t['lang'] == 'en' else ''}
 <meta name="theme-color" content="#000000" />
 <link rel="icon" href="{r}assets/icon.png" />
