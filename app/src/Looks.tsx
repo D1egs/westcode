@@ -1,6 +1,6 @@
 // Looks: everything about how WestCode looks, in one page with a section rail.
 import { createEffect, createMemo, createSignal, For, JSX, on, onCleanup, onMount, Show } from 'solid-js';
-import { prefs, setPref, themeList, themeOf, lookOf, LOOKS, WALLPAPERS, UI_FONTS, READ_FONTS, MONO_FONTS, resetLooks, pickTheme, type Prefs, type Theme, type Wallpaper } from './prefs';
+import { prefs, setPref, themeList, themeOf, lookOf, LOOKS, WALLPAPERS, UI_FONTS, READ_FONTS, MONO_FONTS, resetLooks, pickTheme, setMode, type Prefs, type Theme, type Wallpaper } from './prefs';
 import { drawThumb, mediaUrl, saveMedia } from './wallpaper';
 import { Icon, ICON_PACKS } from './icons';
 import { SECRETS } from './secrets';
@@ -10,7 +10,7 @@ import './looks-page.css';
 import './looks2.css';
 import './looks3.css';
 
-export type LooksTab = 'themes' | 'wallpapers' | 'performance' | 'glass' | 'icons' | 'fonts' | 'motion' | 'secrets';
+export type LooksTab = 'interface' | 'themes' | 'wallpapers' | 'performance' | 'glass' | 'icons' | 'fonts' | 'motion' | 'secrets';
 
 /* ---------- shared rows ---------- */
 function Row(props: { label: string; note?: string; children: JSX.Element }) {
@@ -270,6 +270,28 @@ function Fonts() {
   );
 }
 
+/* ---------- Interface (what used to be Settings > Appearance) ---------- */
+function Interface() {
+  return (
+    <>
+      <Row label="Color mode"><Seg value={prefs.mode} onChange={(v) => setMode(v)} options={[['light', 'Light'], ['auto', 'System'], ['dark', 'Dark']]} /></Row>
+      <Row label="Accent" note="Leave on Theme to use the theme's own colour">
+        <span class="accents">
+          <button class="sw auto" classList={{ on: !prefs.accent }} title="Theme" onClick={() => setPref('accent', '')} />
+          <For each={['#d97757', '#e5484d', '#f5a524', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f']}>{(c) => <button class="sw" classList={{ on: prefs.accent === c }} style={{ background: c }} onClick={() => setPref('accent', c)} />}</For>
+          <label class="sw pick" title="Custom"><input type="color" value={prefs.accent || '#888888'} onInput={(e) => setPref('accent', e.currentTarget.value)} /></label>
+        </span>
+      </Row>
+      <h2>Layout</h2>
+      <Row label="Interface size"><Seg value={prefs.uiSize} onChange={(v) => setPref('uiSize', v)} options={[[13, 'S'], [14, 'M'], [15, 'L']]} /></Row>
+      <Row label="Density"><Seg value={prefs.density} onChange={(v) => setPref('density', v)} options={[['compact', 'Compact'], ['cozy', 'Cozy'], ['roomy', 'Roomy']]} /></Row>
+      <Row label="Chat width"><Seg value={prefs.width} onChange={(v) => setPref('width', v)} options={[['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]} /></Row>
+      <Row label="Sidebar width"><Slide k="sidebarWidth" min={220} max={360} step={2} fmt={(v) => v + 'px'} /></Row>
+      <Row label="Your messages"><Seg value={prefs.bubbleStyle} onChange={(v) => setPref('bubbleStyle', v)} options={[['auto', 'Theme'], ['filled', 'Filled'], ['outline', 'Outline'], ['none', 'Plain']]} /></Row>
+    </>
+  );
+}
+
 /* ---------- Motion & effects ---------- */
 function Motion() {
   return (
@@ -328,7 +350,7 @@ export function Looks(props: { tab: LooksTab; onClose: () => void }) {
   const [tab, setTab] = createSignal<LooksTab>(props.tab);
   createEffect(on(() => props.tab, (t) => { if (t) setTab(t as any); }, { defer: true }));
   const NAV: [LooksTab, string, () => JSX.Element][] = [
-    ['themes', 'Theme', Icon.palette], ['wallpapers', 'Wallpaper', Icon.image], ['glass', 'Glass', Icon.layers],
+    ['interface', 'Interface', Icon.sliders], ['themes', 'Theme', Icon.palette], ['wallpapers', 'Wallpaper', Icon.image], ['glass', 'Glass', Icon.layers],
     ['icons', 'Icons', Icon.paw], ['fonts', 'Fonts', Icon.read], ['motion', 'Motion & effects', Icon.play],
     ['performance', 'Performance', Icon.bolt], ['secrets', 'Secrets', Icon.shield],
   ];
@@ -344,6 +366,7 @@ export function Looks(props: { tab: LooksTab; onClose: () => void }) {
       </nav>
       <div class="lk-pane">
         <h3 class="lk-h">{title()}</h3>
+        <Show when={tab() === 'interface'}><Interface /></Show>
         <Show when={tab() === 'themes'}><Themes /></Show>
         <Show when={tab() === 'wallpapers'}><Wallpapers /></Show>
         <Show when={tab() === 'glass'}><Glass /></Show>

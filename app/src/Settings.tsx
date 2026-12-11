@@ -143,60 +143,6 @@ function General() {
   );
 }
 
-function ModeCard(props: { id: 'light' | 'auto' | 'dark'; name: string }) {
-  return (
-    <button class="mode-card" classList={{ on: prefs.mode === props.id }} onClick={() => setMode(props.id)}>
-      <div class={'mode-p ' + props.id}><i /><i /><b /></div>
-      <span>{props.name}</span>
-    </button>
-  );
-}
-function FontCard(props: { id: string; name: string; css: string }) {
-  return (
-    <button class="font-card" classList={{ on: prefs.readFont === props.id }} onClick={() => setPref('readFont', props.id)}>
-      <b style={{ 'font-family': props.css }}>Aa</b><span>{props.name}</span>
-    </button>
-  );
-}
-
-function Appearance() {
-  return (
-    <>
-      <h2>Appearance</h2>
-      <section class="sec">
-        <h3>Color mode</h3>
-        <div class="cards3"><ModeCard id="light" name="Light" /><ModeCard id="auto" name="Match system" /><ModeCard id="dark" name="Dark" /></div>
-      </section>
-      <section class="sec">
-        <h3>Chat font</h3>
-        <div class="cards4"><For each={READ_FONTS}>{(f) => <FontCard id={f.id} name={f.name.split(' ')[0]} css={f.css} />}</For></div>
-      </section>
-      <section class="sec">
-        <div class="sec-h"><h3>Theme</h3><button class="link-btn" onClick={() => dispatchEvent(new CustomEvent('oc:looks', { detail: 'themes' }))}>All themes</button></div>
-        <div class="themes"><For each={themeList().filter((t) => !!t.light === (themeOf(prefs.theme).light ?? false)).slice(0, 8)}>{(t) => <ThemeCard t={t} />}</For></div>
-      </section>
-      <section class="sec">
-        <Row title="Accent">
-          <span class="accents">
-            <button class="sw auto" classList={{ on: !prefs.accent }} title="Theme" onClick={() => setPref('accent', '')} />
-            <For each={['#d97757', '#e5484d', '#f5a524', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f']}>{(c) => <button class="sw" classList={{ on: prefs.accent === c }} style={{ background: c }} onClick={() => setPref('accent', c)} />}</For>
-            <label class="sw pick" title="Custom"><input type="color" value={prefs.accent || '#888888'} onInput={(e) => setPref('accent', e.currentTarget.value)} /></label>
-          </span>
-        </Row>
-        <Row title="Density"><Segmented value={prefs.density} onChange={(v) => setPref('density', v)} options={[{ id: 'compact', name: 'Compact' }, { id: 'cozy', name: 'Cozy' }, { id: 'roomy', name: 'Roomy' }]} /></Row>
-        <Row title="Your messages"><Segmented value={prefs.bubbleStyle} onChange={(v) => setPref('bubbleStyle', v)} options={[{ id: 'auto', name: 'Theme' }, { id: 'filled', name: 'Filled' }, { id: 'outline', name: 'Outline' }, { id: 'none', name: 'Plain' }]} /></Row>
-        <Row title="Interface size"><Segmented value={prefs.uiSize} onChange={(v) => setPref('uiSize', v)} options={[{ id: 13, name: 'S' }, { id: 14, name: 'M' }, { id: 15, name: 'L' }]} /></Row>
-        <Row title="Sidebar width"><input class="range" type="range" min="220" max="360" step="2" value={prefs.sidebarWidth} onInput={(e) => setPref('sidebarWidth', +e.currentTarget.value)} /></Row>
-        <Row title="Interface font"><PickerSelect value={prefs.uiFont} onChange={(v) => setPref('uiFont', v)} items={UI_FONTS.map((f) => ({ id: f.id, label: f.name, style: f.css ? { 'font-family': f.css } : undefined }))} /></Row>
-        <Row title="Text size"><Segmented value={prefs.textSize} onChange={(v) => setPref('textSize', v)} options={[{ id: 14, name: 'S' }, { id: 16, name: 'M' }, { id: 18, name: 'L' }]} /></Row>
-        <Row title="Chat width"><Segmented value={prefs.width} onChange={(v) => setPref('width', v)} options={[{ id: 'narrow', name: 'Narrow' }, { id: 'normal', name: 'Normal' }, { id: 'wide', name: 'Wide' }]} /></Row>
-        <Row title="Wallpaper"><button class="link-btn strong" onClick={() => dispatchEvent(new CustomEvent('oc:looks', { detail: 'wallpapers' }))}>{WALLPAPERS.find((w) => w.id === prefs.wallpaper)?.name}</button></Row>
-        <Row title="Animations"><Toggle k="motion" /></Row>
-      </section>
-      <button class="link" onClick={() => ask('Reset all appearance settings?', { ok: 'Reset', danger: true }).then((y) => y && resetPrefs())}>Reset</button>
-    </>
-  );
-}
 
 function Models() {
   const cur = () => currentModel();
@@ -386,6 +332,8 @@ function About() {
 export function Settings(props: { onClose: () => void; tab?: Tab }) {
   const [tab, setTab] = createSignal<Tab>(props.tab || 'profile');
   createEffect(on(() => props.tab, (t) => { if (t) setTab(t as any); }, { defer: true }));
+  // Appearance lives in Looks now
+  createEffect(() => { if (tab() === 'appearance') dispatchEvent(new CustomEvent('oc:looks', { detail: 'interface' })); });
   const [q, setQ] = createSignal('');
   return (
     <div class="s-scrim" onClick={(e) => e.target === e.currentTarget && props.onClose()} onKeyDown={(e) => e.key === 'Escape' && props.onClose()}>
@@ -405,7 +353,7 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
         <div class="s-inner">
           <Show when={tab() === 'profile'}><Profile /></Show>
           <Show when={tab() === 'general'}><General /></Show>
-          <Show when={tab() === 'appearance'}><Appearance /></Show>
+          
           <Show when={tab() === 'models'}><Models /></Show>
           <Show when={tab() === 'agent'}><Agent /></Show>
           <Show when={tab() === 'instructions'}><Instructions /></Show>
