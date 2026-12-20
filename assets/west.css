@@ -165,3 +165,9 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 .rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
 .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.badge i{animation:none}}
+/* fixes: equal stat cards, centred icons */
+.facts>div{justify-self:stretch;width:100%;min-width:0;box-sizing:border-box}
+.facts .ti{display:inline-grid;margin:0 0 16px}
+.facts .ti svg{display:block}
+.grid>.tile,.steps>li{justify-self:stretch;width:100%;min-width:0;box-sizing:border-box;margin-left:0;margin-right:0}
+.steps li::before{content:none;display:none}.steps{align-items:stretch}
