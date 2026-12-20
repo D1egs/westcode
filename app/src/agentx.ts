@@ -28,7 +28,7 @@ export async function compact(sid: string) {
   compacting.add(sid);
   try {
     await post(`/api/session/${sid}/compact`, {});
-    toast('Compacting the conversationâ€¦');
+    toast('Compacting the conversation…');
     // the summary arrives as a "compaction" message; reload until it is there
     for (let i = 0; i < 40; i++) {
       await new Promise((r) => setTimeout(r, 1500));

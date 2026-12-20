@@ -1,4 +1,4 @@
-// Swarm: several agents work on one task at once, each in its own chat, and
+﻿// Swarm: several agents work on one task at once, each in its own chat, and
 // report back through a live card in the chat that started them.
 import { createStore } from 'solid-js/store';
 import { createEffect, createRoot } from 'solid-js';
@@ -34,7 +34,8 @@ const saved = (): Swarm[] => { try { return JSON.parse(localStorage.getItem('oc:
 const [swarms, setSwarms] = createStore<{ list: Swarm[] }>({ list: saved() });
 export { swarms };
 const persist = () => localStorage.setItem('oc:swarms', JSON.stringify(swarms.list.slice(-30)));
-for (const sw of swarms.list) for (const l of sw.lanes) quiet.add(l.sid);
+// after load: store.ts may not be initialised yet when this module runs (import cycle)
+queueMicrotask(() => { for (const sw of swarms.list) for (const l of sw.lanes) quiet.add(l.sid); });
 
 export const swarmChildren = () => new Set(swarms.list.flatMap((s) => s.lanes.map((l) => l.sid)));
 export const swarmsOf = (parent: string) => swarms.list.filter((s) => s.parent === parent);
@@ -49,7 +50,12 @@ export function laneState(l: Lane) {
   const failed = !!last?.error || msgs.some((m) => m.type === 'idle' && m.outcome === 'failed');
   const text = last ? extractText(last) : '';
   const status: 'asking' | 'working' | 'done' | 'failed' | 'waiting' = asks.length ? 'asking' : live ? 'working' : failed ? 'failed' : last && text ? 'done' : 'waiting';
-  return { status, verb: live?.verb || '', text, tools, asks };
+  // what it is doing right now: the running tool, Claude Code style ("Read src/app.ts")
+  const parts = (last?.content || []) as any[];
+  const t = [...parts].reverse().find((p) => p.type === 'tool');
+  const arg = (i: any) => String(i?.filePath || i?.path || i?.command || i?.pattern || i?.url || i?.query || i?.description || '').split(/[\\/]/).slice(-2).join('/').slice(0, 70);
+  const doing = live && t && t.state?.status !== 'completed' ? `${t.name.replace(/^.*[_.]/, '').replace(/^\w/, (c: string) => c.toUpperCase())} ${arg(t.state?.input)}`.trim() : '';
+  return { status, verb: live?.verb || '', text, tools, asks, doing };
 }
 
 export async function launch(task: string, members: Member[], auto = true) {
@@ -86,7 +92,7 @@ export async function launch(task: string, members: Member[], auto = true) {
       quiet.add(c.id);
       rename(c.id, `${name} · ${task.slice(0, 40)}`);
       await watch(c.id);
-      const body = `${r.brief}${m.job ? `\n\nYour job on this team: ${m.job}` : ''}\n\nYou are ${name}, one of ${members.length} agents on this task (roles: ${roles}). Stay inside your role.${rosterLine}\n\nYou can message teammates: put a line on its own starting with @Name: or @RoleName: (for example @Nova: please check the auth change) or @Team: for everyone. Messages from teammates arrive as [Team] notes; use them, and reply the same way when it helps.\n\nTask: ${task}`;
+      const body = `${r.brief}${m.job ? `\n\nYour job on this team: ${m.job}` : ''}\n\nYou are ${name}, one of ${members.length} agents on this task (roles: ${roles}). Stay inside your role. Before working, load the skills whose descriptions fit your job (combine several when useful) and follow their quality bar.${rosterLine}\n\nYou can message teammates: put a line on its own starting with @Name: or @RoleName: (for example @Nova: please check the auth change) or @Team: for everyone. Messages from teammates arrive as [Team] notes; use them, and reply the same way when it helps.\n\nTask: ${task}`;
       setSwarms('list', (x) => x.id === id, 'lanes', (ls) => [...ls, { ...m, model: model || null, sid: c.id, name }]);
       persist();
       await api.prompt(c.id, body, [], { displayText: task });

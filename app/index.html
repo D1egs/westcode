@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WestCode</title>
+    <script>
+      // paint the saved theme before anything shows, so the splash is never the wrong colour
+      try { var b = JSON.parse(localStorage.getItem('oc:boot-theme') || 'null'); if (b) { var r = document.documentElement.style; for (var k in b.v) r.setProperty(k, b.v[k]); r.colorScheme = b.light ? 'light' : 'dark'; r.background = b.v['--bg'] || ''; } } catch (e) {}
+    </script>
     <style>
 /* ===== splash ===== */
 #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--bg, #211812); transition: opacity .45s ease, visibility .45s; }
@@ -18,7 +22,7 @@ html[data-icon="classic"] .wc-logo { -webkit-mask-image: url(/icons/classic.png)
 @keyframes tip { 0% { transform: translateY(-30px) rotate(-14deg); opacity: 0; } 60% { transform: translateY(4px) rotate(4deg); opacity: 1; } 100% { transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-html,body{margin:0;background:#211812}
+html,body{margin:0;background:var(--bg,#211812)}
   </style>
   </head>
   <body>

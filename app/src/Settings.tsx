@@ -11,6 +11,7 @@ import { freebuffStart, freebuffPoll, freebuffLogout } from './api';
 import { loadFreebuff } from './store';
 import { account, offline, setMode as setAppMode } from './account';
 import { invoke } from '@tauri-apps/api/core';
+import { toast } from './ui';
 import { ci, setOn, choose, saveSet, removeSet, MAX } from './instructions';
 import { state, pickModel, currentModel } from './store';
 import { connect, api } from './api';
@@ -229,6 +230,117 @@ function Instructions() {
   );
 }
 
+/* model accounts: subscriptions sign in through the engine; others take an API key */
+type Acct = { id: string; name: string; icon: string; note: string; group: string; login?: boolean; keyUrl?: string; warn?: string };
+const A = (group: string, id: string, name: string, icon: string, note: string, keyUrl?: string, x: Partial<Acct> = {}): Acct => ({ group, id, name, icon, note, keyUrl, ...x });
+const MODEL_ACCOUNTS: Acct[] = [
+  // plans you already pay for
+  A('Plans and subscriptions', 'openai', 'ChatGPT / Codex', 'openai.com', 'Your ChatGPT Plus or Pro plan for Codex and GPT models, or an OpenAI API key.', 'https://platform.openai.com/api-keys', { login: true }),
+  A('Plans and subscriptions', 'github-copilot', 'GitHub Copilot', 'github.com', 'Your Copilot plan (free tier included) for its models.', undefined, { login: true }),
+  A('Plans and subscriptions', 'gitlab', 'GitLab Duo', 'gitlab.com', 'GitLab Duo models with your GitLab plan.', undefined, { login: true }),
+  A('Plans and subscriptions', 'opencode', 'OpenCode Zen', 'opencode.ai', 'Curated coding models, some free.', 'https://opencode.ai/auth'),
+  A('Plans and subscriptions', 'zai-coding-plan', 'Z.ai GLM Coding Plan', 'z.ai', 'GLM models with the Z.ai coding plan.', 'https://z.ai/manage-apikey/apikey-list'),
+  A('Plans and subscriptions', 'kimi-code-plan-global', 'Kimi Code plan', 'moonshot.ai', 'Kimi models with the Kimi coding plan.', 'https://platform.moonshot.ai/console/api-keys'),
+  A('Plans and subscriptions', 'minimax-coding-plan', 'MiniMax Coding Plan', 'minimax.io', 'MiniMax models with the coding plan.', 'https://platform.minimax.io'),
+  A('Plans and subscriptions', 'alibaba-coding-plan', 'Qwen Coding Plan', 'alibabacloud.com', 'Qwen coder models with the Alibaba coding plan.', 'https://modelstudio.console.alibabacloud.com'),
+  A('Plans and subscriptions', 'tencent-token-plan-intl', 'Tencent WorkBuddy (Token Plan)', 'copilot.tencent.com', 'The models WorkBuddy uses (Hunyuan, GLM, DeepSeek, Kimi) with your Tencent Token Plan key.', 'https://console.tencentcloud.com/tokenhub'),
+  A('Plans and subscriptions', 'tencent-tokenhub', 'Tencent TokenHub', 'cloud.tencent.com', 'WorkBuddy models pay as you go with a TokenHub key.', 'https://console.tencentcloud.com/tokenhub'),
+  A('Plans and subscriptions', 'tencent-coding-plan', 'Tencent Coding Plan (China)', 'cloud.tencent.com', 'Hunyuan and partner models with the Tencent plan.', 'https://console.cloud.tencent.com'),
+  A('Plans and subscriptions', 'volcengine-coding-plan', 'Volcengine Coding Plan', 'volcengine.com', 'Doubao and partner models with the Volcengine plan.', 'https://console.volcengine.com'),
+  A('Plans and subscriptions', 'poe', 'Poe', 'poe.com', 'Many models with your Poe subscription points.', 'https://poe.com/api_key'),
+  // free tiers
+  A('Free tiers', 'google', 'Gemini (AI Studio)', 'aistudio.google.com', 'Gemini models with a free AI Studio key.', 'https://aistudio.google.com/apikey', { warn: 'Antigravity sign-in is not offered: Google has banned accounts that used it in other apps.' }),
+  A('Free tiers', 'openrouter', 'OpenRouter', 'openrouter.ai', 'Hundreds of models, many free, with one key.', 'https://openrouter.ai/keys'),
+  A('Free tiers', 'groq', 'Groq', 'groq.com', 'Very fast open models, free tier.', 'https://console.groq.com/keys'),
+  A('Free tiers', 'cerebras', 'Cerebras', 'cerebras.ai', 'Fast open models, free tier.', 'https://cloud.cerebras.ai'),
+  A('Free tiers', 'nvidia', 'NVIDIA NIM', 'build.nvidia.com', 'Free credits for many open models.', 'https://build.nvidia.com/settings/api-keys'),
+  A('Free tiers', 'mistral', 'Mistral', 'mistral.ai', 'Mistral and Codestral, free experiment tier.', 'https://console.mistral.ai/api-keys'),
+  A('Free tiers', 'huggingface', 'Hugging Face', 'huggingface.co', 'Inference providers with monthly free credits.', 'https://huggingface.co/settings/tokens'),
+  A('Free tiers', 'cohere', 'Cohere', 'cohere.com', 'Command models, free trial key.', 'https://dashboard.cohere.com/api-keys'),
+  A('Free tiers', 'ollama-cloud', 'Ollama Cloud', 'ollama.com', 'Big open models hosted by Ollama, free tier.', 'https://ollama.com/settings/keys'),
+  A('Free tiers', 'chutes', 'Chutes', 'chutes.ai', 'Open models on a decentralised network.', 'https://chutes.ai/app/api'),
+  // pay as you go
+  A('API providers', 'anthropic', 'Claude (API key)', 'anthropic.com', 'Claude models with an Anthropic Console API key.', 'https://console.anthropic.com/settings/keys', { warn: 'Claude Pro/Max (Claude Code) sign-in is blocked by Anthropic for other apps, so only an API key works here.' }),
+  A('API providers', 'deepseek', 'DeepSeek', 'deepseek.com', 'DeepSeek models at low cost.', 'https://platform.deepseek.com/api_keys'),
+  A('API providers', 'xai', 'xAI Grok', 'x.ai', 'Grok models.', 'https://console.x.ai'),
+  A('API providers', 'moonshotai', 'Moonshot Kimi', 'moonshot.ai', 'Kimi models pay as you go.', 'https://platform.moonshot.ai/console/api-keys'),
+  A('API providers', 'zai', 'Z.ai GLM', 'z.ai', 'GLM models pay as you go.', 'https://z.ai/manage-apikey/apikey-list'),
+  A('API providers', 'minimax', 'MiniMax', 'minimax.io', 'MiniMax models pay as you go.', 'https://platform.minimax.io'),
+  A('API providers', 'alibaba', 'Alibaba Qwen', 'alibabacloud.com', 'Qwen models on Model Studio.', 'https://modelstudio.console.alibabacloud.com'),
+  A('API providers', 'perplexity', 'Perplexity', 'perplexity.ai', 'Sonar models with live web search.', 'https://www.perplexity.ai/settings/api'),
+  A('API providers', 'togetherai', 'Together AI', 'together.ai', 'Open models, fast and cheap.', 'https://api.together.ai/settings/api-keys'),
+  A('API providers', 'fireworks-ai', 'Fireworks AI', 'fireworks.ai', 'Fast open models.', 'https://fireworks.ai/account/api-keys'),
+  A('API providers', 'deepinfra', 'DeepInfra', 'deepinfra.com', 'Cheap open models.', 'https://deepinfra.com/dash/api_keys'),
+  A('API providers', 'novita-ai', 'Novita AI', 'novita.ai', 'Open models at low cost.', 'https://novita.ai/settings/key-management'),
+  A('API providers', 'siliconflow', 'SiliconFlow', 'siliconflow.com', 'Open models, some free.', 'https://cloud.siliconflow.com/account/ak'),
+  A('API providers', 'sambanova', 'SambaNova', 'sambanova.ai', 'Very fast open models.', 'https://cloud.sambanova.ai/apis'),
+  A('API providers', 'nebius', 'Nebius AI Studio', 'nebius.com', 'Open models in the EU.', 'https://studio.nebius.com'),
+  A('API providers', 'baseten', 'Baseten', 'baseten.co', 'Hosted frontier open models.', 'https://app.baseten.co/settings/api_keys'),
+  A('API providers', 'inception', 'Inception Mercury', 'inceptionlabs.ai', 'Diffusion coding models, very fast.', 'https://platform.inceptionlabs.ai'),
+  A('API providers', 'venice', 'Venice', 'venice.ai', 'Private, uncensored open models.', 'https://venice.ai/settings/api'),
+  A('API providers', 'vercel', 'Vercel AI Gateway', 'vercel.com', 'Many providers through one Vercel key.', 'https://vercel.com/dashboard/ai-gateway'),
+  A('API providers', 'requesty', 'Requesty', 'requesty.ai', 'Router with fallbacks across providers.', 'https://app.requesty.ai/api-keys'),
+  A('API providers', 'nano-gpt', 'NanoGPT', 'nano-gpt.com', 'Pay-per-prompt access to many models.', 'https://nano-gpt.com/api'),
+];
+
+function ModelAccounts() {
+  const [have, setHave] = createSignal<Record<string, string>>({});
+  const [edit, setEdit] = createSignal<string | null>(null);
+  const [key, setKey] = createSignal('');
+  const [changed, setChanged] = createSignal(false);
+  const load = () => invoke<[string, string][]>('account_list').then((l) => setHave(Object.fromEntries(l))).catch(() => {});
+  load();
+  const save = async (id: string, k: string | null) => {
+    try { await invoke('account_key', { provider: id, key: k }); setEdit(null); setKey(''); setChanged(true); load(); }
+    catch (e) { toast(String(e)); }
+  };
+  const [find, setFind] = createSignal('');
+  const shown = () => { const f = find().trim().toLowerCase(); return MODEL_ACCOUNTS.filter((a) => !f || (a.name + ' ' + a.note + ' ' + a.id).toLowerCase().includes(f)); };
+  const groups = () => [...new Set(shown().map((a) => a.group))];
+  const login = async () => { await invoke('account_login').catch((e) => toast(String(e))); setChanged(true); };
+  return (
+    <>
+      <h2>Model accounts</h2>
+      <p class="ma-lead">Connect your own plans and keys. The agent only uses models from accounts you connect.</p>
+      <input class="ma-find" placeholder={`Search ${MODEL_ACCOUNTS.length} providers…`} value={find()} onInput={(e) => setFind(e.currentTarget.value)} />
+      <For each={groups()}>{(g) => (<>
+      <h3 class="ma-g">{g}<small>{shown().filter((a) => a.group === g && have()[a.id]).length || ''}</small></h3>
+      <div class="group apps">
+        <For each={shown().filter((a) => a.group === g)}>{(a) => (
+          <div class="app-row ma-row">
+            <img class="app-ic" src={`/prov/${a.icon}.png`} alt="" />
+            <div class="app-t"><b>{a.name}</b>
+              <small>{have()[a.id] ? (have()[a.id] === 'oauth' ? 'Signed in' : 'API key saved') : a.note}</small>
+              <Show when={a.warn && !have()[a.id]}><small class="ma-warn">{a.warn}</small></Show>
+              <Show when={edit() === a.id}>
+                <div class="ma-key">
+                  <input type="password" placeholder="Paste API key" value={key()} onInput={(e) => setKey(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && key().trim() && save(a.id, key())} />
+                  <button class="btn primary" disabled={!key().trim()} onClick={() => save(a.id, key())}>Save</button>
+                  <Show when={a.keyUrl}><button class="btn" onClick={() => invoke('open_external', { url: a.keyUrl })}>Get a key</button></Show>
+                </div>
+              </Show>
+            </div>
+            <Show when={have()[a.id]} fallback={
+              <div class="ma-acts">
+                <Show when={a.login}><button class="btn primary" onClick={login}>Sign in</button></Show>
+                <Show when={a.keyUrl || !a.login}><button class="btn" onClick={() => { setEdit(edit() === a.id ? null : a.id); setKey(''); }}>{a.login ? 'API key' : 'Add key'}</button></Show>
+              </div>
+            }>
+              <button class="btn" onClick={() => save(a.id, null)}>Disconnect</button>
+            </Show>
+          </div>
+        )}</For>
+      </div>
+      </>)}</For>
+      <Show when={changed()}>
+        <div class="ma-apply"><span>Sign-in opens a small window: pick the provider there. Restart WestCode to load the new models.</span>
+          <button class="btn" onClick={load}>Refresh</button>
+          <button class="btn primary" onClick={() => invoke('restart_app')}>Restart now</button></div>
+      </Show>
+    </>
+  );
+}
+
 function Accounts() {
   const fb = () => state.freebuff;
   const [busy, setBusy] = createSignal<string | null>(null);
@@ -269,6 +381,7 @@ function Accounts() {
           </Show>
         </div>
       </div>
+      <ModelAccounts />
       <h2>WestCode account</h2>
       <div class="group">
         <Row title="Mode" note={offline() ? 'Offline: no account, everything stays on this PC.' : 'Online: an account for your profile and friends.'}>

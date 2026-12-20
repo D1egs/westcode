@@ -11,8 +11,16 @@ onTurnDone(async (sid) => {
   const root = state.sessions.find((x) => x.id === sid)?.location?.directory;
   if (!root) return;
   try {
-    // cmd null: the command reads .westcode/hooks.json itself and returns null when there is none
-    const r = await invoke<HookRun | null>('run_hook', { root, cmd: null });
+    // a project's hook is code from that folder: run it only after the user approved this exact command
+    const cmd = await invoke<string | null>('hook_peek', { root });
+    if (!cmd) return;
+    const key = 'oc:hook-ok:' + root;
+    if (localStorage.getItem(key) !== cmd) {
+      const { ask } = await import('./dialog');
+      if (!(await ask(`This project wants to run a command after every turn (.westcode/hooks.json):\n\n${cmd}\n\nOnly allow it if you trust this project.`, { ok: 'Allow and run', cancel: 'Not now', danger: true }))) return;
+      localStorage.setItem(key, cmd);
+    }
+    const r = await invoke<HookRun | null>('run_hook', { root, cmd });
     if (r) setRuns(sid, (l) => [...(l || []), { ...r, at: Date.now() }]);
   } catch (e) { console.warn('hook failed', e); }
 });

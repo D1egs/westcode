@@ -375,6 +375,8 @@ export function applyPrefs() {
     for (const [k, v] of Object.entries(t.c)) r.setProperty('--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()), v);
     document.documentElement.style.colorScheme = t.light ? 'light' : 'dark'; document.documentElement.dataset.scheme = t.light ? 'light' : 'dark';
     document.documentElement.dataset.theme = t.id;
+    // remember the colours so index.html can paint the splash in this theme before any script loads
+    try { localStorage.setItem('oc:boot-theme', JSON.stringify({ v: Object.fromEntries(Object.entries(t.c).map(([k, v]) => ['--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()), v])), light: !!t.light })); } catch { /* full storage */ }
     const lk = lookOf(t.look);
     document.documentElement.dataset.look = lk.id;
     const font = (id: string) => UI_FONTS.find((f) => f.id === id && f.css)?.css;

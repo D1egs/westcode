@@ -1,6 +1,8 @@
 // Built-in skills come installed. One you remove stays removed.
 import { invoke } from '@tauri-apps/api/core';
 import { SKILLS } from './catalog';
+import { PRO_SKILLS, SKILL_UPGRADES } from './skillsPro';
+const FRESH = new Set([...PRO_SKILLS.map((x) => x.name), ...Object.keys(SKILL_UPGRADES)]);
 
 export const removedSkills = (): string[] => { try { return JSON.parse(localStorage.getItem('oc:skills-removed') || '[]'); } catch { return []; } };
 export const setRemoved = (name: string, removed: boolean) => {
@@ -12,7 +14,17 @@ export const setRemoved = (name: string, removed: boolean) => {
   const have = await invoke<string[]>('skill_list').catch(() => null);
   if (!have) return;
   const gone = removedSkills();
-  for (const s of SKILLS) if (!have.includes(s.name) && !gone.includes(s.name)) await invoke('skill_set', { name: s.name, body: s.body }).catch(() => {});
+  // install missing built-ins, and refresh a built-in when WestCode ships a newer version of it
+  const hash = (t: string) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); };
+  let seen: Record<string, string> = {}; try { seen = JSON.parse(localStorage.getItem('oc:skill-ver') || '{}'); } catch { /* first run */ }
+  for (const s of SKILLS) {
+    if (gone.includes(s.name)) continue;
+    const h = hash(s.body);
+    if (have.includes(s.name) && seen[s.name] === h) continue;
+    if (have.includes(s.name) && !seen[s.name] && !FRESH.has(s.name)) { seen[s.name] = h; continue; } // installed before versions were tracked: keep as is
+    await invoke('skill_set', { name: s.name, body: s.body }).then(() => { seen[s.name] = h; }).catch(() => {});
+  }
+  localStorage.setItem('oc:skill-ver', JSON.stringify(seen));
 })();
 
 /* ---------- free-assets: one skill listing every resource the user keeps on ---------- */
@@ -29,3 +41,6 @@ export const syncAssets = (off = resOff()) => {
   return invoke('skill_set', { name: 'free-assets', body: assetsSkill(off) });
 };
 syncAssets().catch(() => {});
+
+// keep a copy of the resource list where WestCode's knowledge MCP server can search it
+setTimeout(() => { invoke('kb_save_resources', { json: JSON.stringify(RESOURCES.map(({ name, kind, url, license, note, how }) => ({ name, kind, url, license, note, how }))) }).catch(() => {}); }, 3000);

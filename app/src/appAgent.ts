@@ -1,9 +1,9 @@
-// The agent can drive the app: start a swarm with models it picks, switch models,
+﻿// The agent can drive the app: start a swarm with models it picks, switch models,
 // change the look, open panels. It learns how once per chat (a hidden note at the
 // start of its first message) and acts by writing a ```westcode block, which the
 // app runs when the turn ends and shows as a small line instead of code.
 import * as api from './api';
-import { state, pickModel, open } from './store';
+import { state, pickModel, open, currentModel } from './store';
 import { prefs, setPref, pickTheme, themeList, WALLPAPERS } from './prefs';
 import { launch, ROLES, type Member } from './swarm';
 import { COMMANDS } from './commands';
@@ -30,7 +30,21 @@ const RULES = `How to work:
 - Keep going until the task is finished. Don't stop after a plan, don't end with "Let me…" or "Next I'll…"; do it. Ask the user only when you are truly blocked or about to do something destructive.
 - Never invent file contents, APIs or results. If something fails, read the error and fix the cause instead of retrying the same thing.
 - If your tools take JavaScript code: write plain JavaScript only. Do not use template literals (backticks) or \${} in that code; build strings with quotes and + or with an array and .join("\\n"). Write large files in a few smaller writes.
-- Finish with a short summary: what changed (files), how you checked it, anything left.`;
+- Finish with a short summary: what changed (files), how you checked it, anything left.
+
+Skills (do this on your own, the user will not name them):
+- When the westcode MCP tools are available, use them to find knowledge: skill_search for skills, vault_search then vault_read for notes (read only the notes you need), resource_search for free assets/docs, discover_search for libraries, tools and tutorials from the indexed awesome lists, project_overview and code_search for unfamiliar projects. Use connected engine/app MCPs (Roblox Studio, Blender, Godot, Figma...) for the work itself.
+- Always load agent-excellence for real tasks (no placeholders, verify before claiming done, self-review, protect existing features).
+- Before starting any real task, look at your available skills and load every one whose description fits the request and the project (engine, language, files you see). Load them silently; never ask the user which to use.
+- Combine complementary skills. Examples: a Roblox reward or shop = roblox-gui-pro + roblox-reward-moments + roblox-vfx-pro + audio-engineering + game-juice. A combat ability = roblox-gameplay-systems + roblox-vfx-pro + roblox-camera-cinematics + game-juice. A Blender asset = blender-pro-modeling + blender-materials-texturing (+ art-direction for a style). A landing page = premium-uiux + web-motion-3d + perf-web. A slow game or site = roblox-perf or perf-web first.
+- More combos: Unreal/Unity/Godot game work = the engine skill (unreal-engine, unity-pro) + the aaa-* skills for the area + game-polish-qa near the end. Any VFX = vfx-fundamentals + the engine or style VFX skill + audio-engineering. Websites = anti-generic-design + the style skill (saas-design, web-award-design, luxury-minimal-design...) + web-animation + visual-qa.
+- Load more skills when the task moves into a new area; skip skills that do not apply. Follow a loaded skill's quality bar and avoid its listed mistakes.
+- After building anything visible, render it, screenshot it, fix the flaws you see, and only then call it done.
+
+Efficiency (always; quality first, never skip verification or security to save tokens):
+- Search before reading; read only relevant ranges; edit in place; filter long tool output; don't re-read or re-investigate what you already know.
+- Plan in proportion to the task. After 2 failures with one approach, change approach.
+- Keep project facts in .westcode/notes.md (see project-memory). For long tasks load token-efficiency; before delegating load agent-delegation.`;
 
 const env = (dir?: string) => `Environment: Windows, PowerShell. Use PowerShell syntax (; not &&, $env:NAME, Get-ChildItem, Remove-Item), backslash or forward-slash paths both work.${dir ? ` Project folder: ${dir}` : ''}`;
 
@@ -50,7 +64,7 @@ export async function appPrefixFor(sid: string): Promise<string> {
   g[sid] = Date.now(); saveGiven(g);
   const dir = state.sessions.find((x) => x.id === sid)?.location?.directory;
   const proj = dir ? await invoke<string>('project_context', { root: dir }).catch(() => '') : '';
-  const models = state.models.map((m) => `${m.providerID}/${m.id} (${m.name})`).join(', ');
+  const models = usable().map((m) => `${m.providerID}/${m.id} (${m.name})`).join(', ');
   return `<westcode-app>
 You are running inside WestCode, a desktop coding app.
 
@@ -74,7 +88,7 @@ Interactive pieces inside your reply (use them when they make an answer easier t
 - A fenced block with the language "ui" holding JSON makes a live widget: {"title":"...","items":[...],"submit":"Send"}. Items: {"type":"button","label":"...","say":"text put in the message box"}, {"type":"copy","label":"...","text":"command or snippet"}, {"type":"select","id":"x","label":"...","options":["a","b"]}, {"type":"slider","id":"x","label":"...","min":0,"max":100,"value":50,"unit":"px"}, {"type":"toggle","id":"x","label":"..."}, {"type":"text","text":"..."}, {"type":"preview","label":"...","html":"<div>...</div>"}. "submit" sends the chosen values back to you. Good for: choosing between options, commands to copy, settings to tune, quick follow-up buttons.
 - A short fenced "html" block gets a Preview button; a long one (a full page) opens in the artifact panel.
 
-Models available: ${models}
+Models you may use (only these; never any other model, the user may not have access): ${models || 'only the current one'}
 Current model: ${prefs.team ? 'chosen per message' : 'the one you are running on'}.${about()}
 </westcode-app>
 
@@ -89,11 +103,19 @@ export const actionsIn = (text: string): AppAction[] => {
   return out;
 };
 
+// The agent may only use models the user can actually run: the one in use plus ones the user picked
+// themselves. Never a model from the full catalogue (it may be paid or outside the user's plan).
+const key = (m: { providerID: string; id: string }) => `${m.providerID}/${m.id}`;
+export const usable = () => {
+  const cur = currentModel();
+  let picked: string[] = []; try { picked = JSON.parse(localStorage.getItem('oc:recent:model') || '[]'); } catch { /* none */ }
+  const ok = new Set([...(cur ? [key(cur)] : []), ...picked]);
+  return state.models.filter((m) => ok.has(key(m)));
+};
 const ref = (v: unknown): api.ModelRef | null => {
-  const s = String(v || ''); const i = s.indexOf('/');
-  if (i > 0) return { providerID: s.slice(0, i), id: s.slice(i + 1) };
-  const m = state.models.find((x) => x.id === s || x.name.toLowerCase() === s.toLowerCase());
-  return m ? { providerID: m.providerID, id: m.id } : null;
+  const s = String(v || '').trim().toLowerCase();
+  const m = usable().find((x) => key(x).toLowerCase() === s || x.id.toLowerCase() === s || x.name.toLowerCase() === s);
+  return m ? { providerID: m.providerID, id: m.id } : null; // unknown or not allowed: the current model is used
 };
 
 const ran = new Set<string>(JSON.parse(localStorage.getItem('oc:app-ran') || '[]'));
@@ -116,6 +138,8 @@ export async function runActions(sid: string, m: api.RawMessage) {
           job: x.job ? String(x.job).slice(0, 400) : undefined,
         }))).slice(0, 1000);
         if (state.active !== sid) await open(sid);
+        // a big swarm the agent started on its own needs the user's OK first
+        if (members.length > 10 && !(await (await import('./dialog')).ask(`The agent wants to start ${members.length} agents.\n\nThey all use your models and quota. Start them?`, { ok: `Start ${members.length} agents` }))) continue;
         if (members.length) await launch(String(a.task || ''), members, true);
       } else if (a.action === 'model') { const r = ref(a.model); if (r) await pickModel(r); }
       else if (a.action === 'theme' && themeList().some((t) => t.id === a.id)) pickTheme(a.id);

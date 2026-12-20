@@ -1,3 +1,5 @@
+import { PRO_SKILLS, SKILL_UPGRADES } from './skillsPro';
+import { MORE_MCPS, SOURCE_VAULTS, MORE_RESOURCES } from './catalogMore';
 // Prebuilt skills (SKILL.md files the engine loads by itself) and MCP servers you can add in one click.
 const sk = (name: string, description: string, body: string) => ({ name, description, body: `---\nname: ${name}\ndescription: ${description}\n---\n\n${body.trim()}\n` });
 
@@ -61,7 +63,7 @@ export const SKILLS = [
 - When you finish, give a short result: what you changed, where, and what is left.`),
 ];
 
-export type McpEntry = { id: string; name: string; note: string; icon: string; entry: Record<string, unknown>; resolve?: 'studio' };
+export type McpEntry = { id: string; name: string; note: string; icon: string; entry: Record<string, unknown>; resolve?: 'studio' | 'self' };
 const npx = (...a: string[]) => ({ type: 'local', command: ['cmd', '/c', 'npx', '-y', ...a], enabled: true });
 const remote = (url: string) => ({ type: 'remote', url, enabled: true });
 export const MCPS: McpEntry[] = [
@@ -161,7 +163,7 @@ MCPS.push(
 );
 
 /* ---------- vault templates: create a starter Obsidian vault, then connect it ---------- */
-export type VaultTpl = { id: string; name: string; note: string; icon: string; files: [string, string][] };
+export type VaultTpl = { id: string; name: string; note: string; icon: string; files: [string, string][]; src?: { repo: string; branch: string; sub: string; license: string } };
 const md = (title: string, body: string) => `---\ntags: [westcode]\n---\n# ${title}\n\n${body.trim()}\n`;
 export const VAULTS: VaultTpl[] = [
   { id: 'game-design', name: 'Game Design Bible', note: 'Pitch, core loop, systems, economy, levels and a changelog.', icon: 'Gamepad2', files: [
@@ -359,3 +361,12 @@ export const RESOURCES: Resource[] = [
   // roblox
   { id: 'roblox-creator-store', name: 'Roblox Creator Store', kind: 'Roblox', icon: 'roblox.com', url: 'https://create.roblox.com/store', license: 'Roblox terms', note: 'Models, audio, plugins and meshes for Roblox.', how: 'With the Roblox Studio MCP: search_asset then insert_asset. Prefer verified creators; check scripts inside models.' },
 ];
+
+SKILLS.push(...PRO_SKILLS);
+for (let i = 0; i < SKILLS.length; i++) { const up = SKILL_UPGRADES[SKILLS[i].name]; if (up) SKILLS[i] = up; }
+
+/* ---------- knowledge sources ---------- */
+MCPS.unshift(...MORE_MCPS.slice(0, 1));
+MCPS.push(...MORE_MCPS.slice(1).filter((m) => !MCPS.some((x) => x.id === m.id)));
+VAULTS.push(...SOURCE_VAULTS);
+RESOURCES.push(...MORE_RESOURCES.filter((r) => !RESOURCES.some((x) => x.url === r.url)));

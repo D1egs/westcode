@@ -65,6 +65,10 @@ pub fn apps_open(id: String) -> Result<(), String> {
 }
 
 /// the user's real Documents folder (follows OneDrive redirection)
+pub fn docs_dir_cached() -> Result<PathBuf, String> {
+    static D: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
+    D.get_or_init(docs_dir).clone()
+}
 pub fn docs_dir() -> Result<PathBuf, String> {
     let (h, _) = dirs().ok_or("no home folder")?;
     Ok(std::process::Command::new("powershell").args(["-NoProfile", "-Command", "[Environment]::GetFolderPath('MyDocuments')"]).creation_flags(0x08000000).output().ok()
@@ -73,9 +77,12 @@ pub fn docs_dir() -> Result<PathBuf, String> {
 
 /// create a starter Obsidian vault in Documents\WestCode Vaults\<name>; existing notes are never overwritten
 #[tauri::command]
-pub fn create_vault(name: String, files: Vec<(String, String)>) -> Result<String, String> {
+pub async fn create_vault(name: String, files: Vec<(String, String)>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || create_vault_sync(name, files)).await.map_err(|e| e.to_string())?
+}
+pub fn create_vault_sync(name: String, files: Vec<(String, String)>) -> Result<String, String> {
     if name.is_empty() || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || name.contains("..") { return Err("bad vault name".into()); }
-    let dir = docs_dir()?.join("WestCode Vaults").join(&name);
+    let dir = docs_dir_cached()?.join("WestCode Vaults").join(&name);
     std::fs::create_dir_all(dir.join(".obsidian")).map_err(|e| e.to_string())?;
     for (f, body) in files {
         if f.contains("..") || f.starts_with(['/', '\\']) || f.contains(':') { continue; }
@@ -85,4 +92,60 @@ pub fn create_vault(name: String, files: Vec<(String, String)>) -> Result<String
         std::fs::write(&p, body).map_err(|e| e.to_string())?;
     }
     Ok(dir.display().to_string())
+}
+
+/// import a public markdown knowledge source (a GitHub repo, optionally a sub-folder) as an Obsidian vault.
+/// Downloads the repo zip from GitHub, keeps only notes and images, and never overwrites existing files.
+#[tauri::command]
+pub async fn vault_clone(name: String, repo: String, branch: String, sub: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || clone_blocking(name, repo, branch, sub)).await.map_err(|e| e.to_string())?
+}
+
+fn clone_blocking(name: String, repo: String, branch: String, sub: String) -> Result<String, String> {
+    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)) && !s.contains("..");
+    if !ok(&repo) || !(branch.is_empty() || ok(&branch)) || !(sub.is_empty() || ok(&sub)) { return Err("bad source".into()); }
+    // licence gate: only import content whose licence allows redistribution, and keep attribution
+    let info = crate::discover::repo_info(&repo)?;
+    if !info["open"].as_bool().unwrap_or(false) { return Err(format!("{repo} is licensed {} which does not clearly allow copying its content; open it on GitHub instead.", info["license"].as_str().unwrap_or("unknown"))); }
+    let branch = if branch.is_empty() { info["branch"].as_str().unwrap_or("main").to_string() } else { branch };
+    let dir = create_vault_sync(name, vec![])?;
+    let tmp = std::env::temp_dir().join(format!("westcode-vault-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let zip = tmp.join("src.zip");
+    let url = format!("https://codeload.github.com/{repo}/zip/refs/heads/{branch}");
+    let ps = format!("$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '{url}' -OutFile '{}'; Expand-Archive -Force -LiteralPath '{}' -DestinationPath '{}'",
+        zip.display(), zip.display(), tmp.join("x").display());
+    let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ps]).creation_flags(0x08000000).output().map_err(|e| e.to_string())?;
+    if !out.status.success() { let _ = std::fs::remove_dir_all(&tmp); return Err(format!("download failed: {}", String::from_utf8_lossy(&out.stderr).chars().take(200).collect::<String>())); }
+    let root = std::fs::read_dir(tmp.join("x")).map_err(|e| e.to_string())?.flatten().next().map(|e| e.path()).ok_or("empty archive")?;
+    let src = if sub.is_empty() { root.clone() } else { root.join(&sub) };
+    let dest = std::path::PathBuf::from(&dir);
+    let mut n = 0usize;
+    for e in walk(&src) {
+        let ext = e.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !["md", "markdown", "png", "jpg", "jpeg", "gif", "svg", "webp", "canvas"].contains(&ext.as_str()) { continue; }
+        let Ok(rel) = e.strip_prefix(&src) else { continue };
+        let to = dest.join(rel);
+        if to.exists() { continue; }
+        if let Some(p) = to.parent() { let _ = std::fs::create_dir_all(p); }
+        if std::fs::copy(&e, &to).is_ok() && ext.starts_with("md") { n += 1; }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::write(dest.join("SOURCE.md"), format!("---\ntags: [source]\n---\n# Source\n\nImported by WestCode from https://github.com/{repo} (branch {branch}{}).\n\nLicence: {}. Content belongs to its authors; keep this attribution when sharing.\n\nLast upstream change: {}\n", if sub.is_empty() { String::new() } else { format!(", folder {sub}") }, info["license"].as_str().unwrap_or("?"), info["pushed_at"].as_str().unwrap_or("?")));
+    if n == 0 { return Err("no notes found in that source".into()); }
+    Ok(dir)
+}
+
+fn walk(p: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = vec![];
+    let mut stack = vec![p.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let path = e.path();
+            if path.is_dir() { if !path.file_name().map_or(false, |n| n.to_string_lossy().starts_with('.')) { stack.push(path); } } else { out.push(path); }
+        }
+    }
+    out
 }

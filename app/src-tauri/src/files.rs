@@ -138,6 +138,8 @@ pub async fn project_context(root: String) -> String {
             }
         }
         if let Some((name, t)) = rules { out.push_str(&format!("## {name}\n{t}\n\n")); }
+        // compact project memory kept by agents (project-memory skill)
+        if let Some(t) = read(".westcode/notes.md", 6000) { out.push_str(&format!("## Project notes (.westcode/notes.md)\n{t}\n\n")); }
         for f in ["README.md", "readme.md", "README.txt"] {
             if let Some(t) = read(f, 900) { out.push_str(&format!("## {f} (start)\n{t}\n\n")); break; }
         }
@@ -182,6 +184,14 @@ pub async fn project_commands(root: String) -> Vec<(String, String, String)> {
 
 #[derive(serde::Serialize)]
 pub struct HookRun { cmd: String, stdout: String, stderr: String, code: Option<i32> }
+
+/// the onTurnDone command a project's .westcode/hooks.json asks for (not run)
+#[tauri::command]
+pub fn hook_peek(root: String) -> Option<String> {
+    let t = std::fs::read_to_string(std::path::Path::new(&root).join(".westcode").join("hooks.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&t).ok()?;
+    v.get("onTurnDone").and_then(|x| x.as_str()).map(|c| c.trim().to_string()).filter(|c| !c.is_empty())
+}
 
 /// Project hook: runs `cmd` (or `onTurnDone` from .westcode/hooks.json when cmd is None)
 /// with PowerShell in the project folder, 120s timeout. None when there is no hook.

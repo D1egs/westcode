@@ -13,7 +13,7 @@ const NO_WINDOW: u32 = 0x0800_0000;
 
 fn exe_dir() -> PathBuf { std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default() }
 
-fn agent() -> ureq::Agent { ureq::AgentBuilder::new().user_agent("WestCode").timeout_connect(std::time::Duration::from_secs(15)).build() }
+fn agent() -> ureq::Agent { ureq::AgentBuilder::new().user_agent("WestCode").timeout_connect(std::time::Duration::from_secs(15)).timeout_read(std::time::Duration::from_secs(60)).build() }
 
 /// download url to path, emitting `event` with { got, total } as it goes
 fn fetch(app: &tauri::AppHandle, url: &str, to: &PathBuf, event: &str) -> Result<(), String> {

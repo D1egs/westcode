@@ -1,13 +1,16 @@
-// Library: one place to add skills, MCP servers and Obsidian vaults. Toggles update in place: nothing reloads or scrolls.
+﻿// Library: one place to add skills, MCP servers and Obsidian vaults. Toggles update in place: nothing reloads or scrolls.
 import { createMemo, createSignal, For, onMount, Show, type JSX } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
 import { Accessibility as I_Accessibility, AudioLines as I_AudioLines, BookOpen as I_BookOpen, BookText as I_BookText, Bot as I_Bot, Box as I_Box, Brain as I_Brain, Bug as I_Bug, CalendarDays as I_CalendarDays, ChartColumn as I_ChartColumn, Clapperboard as I_Clapperboard, CloudUpload as I_CloudUpload, Coins as I_Coins, Database as I_Database, Eye as I_Eye, FileCode as I_FileCode, Film as I_Film, FlaskConical as I_FlaskConical, Gamepad as I_Gamepad, Gamepad2 as I_Gamepad2, Gauge as I_Gauge, GitCommitHorizontal as I_GitCommitHorizontal, GitPullRequest as I_GitPullRequest, Globe as I_Globe, GraduationCap as I_GraduationCap, Grid3x3 as I_Grid3x3, Languages as I_Languages, Map as I_Map, Megaphone as I_Megaphone, MessageCircle as I_MessageCircle, MessageSquareQuote as I_MessageSquareQuote, NotebookPen as I_NotebookPen, NotebookText as I_NotebookText, Palette as I_Palette, Puzzle as I_Puzzle, Rocket as I_Rocket, Shapes as I_Shapes, ShieldCheck as I_ShieldCheck, Smartphone as I_Smartphone, SquareTerminal as I_SquareTerminal, Telescope as I_Telescope, Users as I_Users, Video as I_Video, Wand as I_Wand, Webhook as I_Webhook, Wrench as I_Wrench } from 'lucide-solid';
-import { ArrowLeft, Search, Sparkles, Plug, NotebookTabs, Check, Plus, RotateCw, FolderOpen, Package, ExternalLink } from 'lucide-solid';
+import { ArrowLeft, Search, Sparkles, Plug, NotebookTabs, Check, Plus, RotateCw, FolderOpen, Package, ExternalLink, Compass } from 'lucide-solid';
 import { MCPS, SKILLS, VAULTS, RESOURCES, type McpEntry, type VaultTpl } from './catalog';
+import { KNOWLEDGE_VAULTS } from './vaultsKb';
+if (!VAULTS.some((t) => t.id === KNOWLEDGE_VAULTS[0]?.id)) VAULTS.unshift(...KNOWLEDGE_VAULTS);
 import { setRemoved, resOff, syncAssets } from './skillsBoot';
 import { toast } from './ui';
 
-type Tab = 'skills' | 'mcp' | 'vaults' | 'res';
+type Tab = 'skills' | 'mcp' | 'vaults' | 'res' | 'disc';
+import Discover from './Discover';
 type Vault = { name: string; path: string };
 const vid = (name: string) => 'vault-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const vaultEntry = (path: string) => ({ type: 'local', command: ['cmd', '/c', 'npx', '-y', '@modelcontextprotocol/server-filesystem', path], enabled: true });
@@ -19,6 +22,7 @@ const SKILL_ICON: Record<string, string> = {
   'git-commit': 'GitCommitHorizontal', 'subagent-team': 'Users', 'roblox-game': 'Box', 'frontend-design': 'Palette', 'api-design': 'Webhook',
   database: 'Database', 'security-review': 'ShieldCheck', performance: 'Gauge', 'docs-writer': 'BookText', 'obsidian-notes': 'NotebookPen',
   'blender-3d': 'Shapes', deploy: 'CloudUpload', research: 'Telescope', 'refactor-safely': 'Wrench',
+  'roblox-gui-pro': 'Palette', 'roblox-reward-moments': 'Coins', 'roblox-vfx-pro': 'Wand', 'roblox-camera-cinematics': 'Film', 'roblox-procedural-animation': 'Bot', 'roblox-gameplay-systems': 'Gamepad2', 'roblox-perf': 'Gauge', 'blender-pro-modeling': 'Shapes', 'blender-materials-texturing': 'Palette', 'voxel-pixel-modeling': 'Grid3x3', 'game-juice': 'Rocket', 'environment-art': 'Map', 'art-direction': 'Brain', 'audio-engineering': 'AudioLines', 'premium-uiux': 'Palette', 'web-motion-3d': 'Clapperboard', 'procedural-generation': 'Shapes', 'typescript-architecture': 'FileCode', 'api-reliability': 'Webhook', 'llm-app-engineering': 'Brain', 'testing-strategy': 'FlaskConical', 'perf-web': 'Gauge', 'shader-art': 'Wand',
   'remotion-video': 'Film', 'three-js': 'Box', 'unity-csharp': 'Gamepad', 'godot-gdscript': 'Bot', 'pixel-art-game': 'Grid3x3', 'mobile-app': 'Smartphone', 'chrome-extension': 'Puzzle', 'discord-bot': 'MessageCircle', 'cli-tool': 'SquareTerminal', 'python-scripts': 'FileCode', 'data-analysis': 'ChartColumn', 'seo-landing': 'Megaphone', 'accessibility': 'Accessibility', 'animation-ui': 'Wand', 'code-review': 'GitPullRequest', 'prompt-engineering': 'MessageSquareQuote', 'game-economy': 'Coins', 'level-design': 'Map', 'sound-design': 'AudioLines', 'localization': 'Languages',
 };
 const Ic = (p: { n: string; size?: number }) => { const C = ICONS[p.n] || Sparkles; return <C size={p.size || 18} />; };
@@ -56,6 +60,7 @@ export function Library(props: { onClose: () => void }) {
         if (!exe) { toast('Roblox Studio is not installed on this PC.'); setBusy(null); return; }
         e = { ...m.entry, command: [exe, '--stdio'] };
       }
+      if (on && m.resolve === 'self') e = { ...m.entry, command: [await invoke<string>('kb_exe'), '--mcp'] };
       await invoke('mcp_set', { name: m.id, entry: on ? e : null }); put(setMcps, m.id, on); setDirty(true);
     } catch (e) { toast(String(e)); }
     setBusy(null);
@@ -69,7 +74,9 @@ export function Library(props: { onClose: () => void }) {
   const createVault = async (t: VaultTpl) => {
     setBusy(t.id);
     try {
-      const path = await invoke<string>('create_vault', { name: t.name, files: t.files });
+      if (t.src) toast(`Downloading ${t.name}…`);
+      const path = t.src ? await invoke<string>('vault_clone', { name: t.name, repo: t.src.repo, branch: t.src.branch, sub: t.src.sub })
+        : await invoke<string>('create_vault', { name: t.name, files: t.files });
       const id = vid(t.name);
       await invoke('mcp_set', { name: id, entry: vaultEntry(path) }); put(setMcps, id, true); setDirty(true);
       setVaults((l) => l.some((x) => x.path === path) ? l : [...l, { name: t.name, path }]);
@@ -83,7 +90,7 @@ export function Library(props: { onClose: () => void }) {
   const vaultList = createMemo(() => vaults().filter((v) => match(v.name, v.path)));
   const tplList = createMemo(() => VAULTS.filter((t) => match(t.name, t.note)));
   const resList = createMemo(() => RESOURCES.filter((r) => (kind() === 'All' || r.kind === kind()) && match(r.name, r.note, r.kind)));
-  const count = (t: Tab) => t === 'res' ? RESOURCES.length - off().length : t === 'skills' ? skills().size : t === 'mcp' ? MCPS.filter((m) => mcps().has(m.id)).length : vaults().filter((v) => mcps().has(vid(v.name))).length;
+  const count = (t: Tab): number | string => t === 'disc' ? '' : t === 'res' ? RESOURCES.length - off().length : t === 'skills' ? skills().size : t === 'mcp' ? MCPS.filter((m) => mcps().has(m.id)).length : vaults().filter((v) => mcps().has(vid(v.name))).length;
 
   const Toggle = (p: { on: boolean; id: string; onClick: () => void; add?: string }) => (
     <button class="lib-tg" classList={{ on: p.on }} disabled={busy() === p.id} onClick={(e) => { e.preventDefault(); e.stopPropagation(); p.onClick(); }}>
@@ -97,7 +104,7 @@ export function Library(props: { onClose: () => void }) {
       <div class="lib-act">{p.children}</div>
     </div>
   );
-  const NAV: [Tab, string, () => JSX.Element][] = [['skills', 'Skills', () => <Sparkles size={16} />], ['mcp', 'MCP servers', () => <Plug size={16} />], ['vaults', 'Vaults', () => <NotebookTabs size={16} />], ['res', 'Resources', () => <Package size={16} />]];
+  const NAV: [Tab, string, () => JSX.Element][] = [['skills', 'Skills', () => <Sparkles size={16} />], ['mcp', 'MCP servers', () => <Plug size={16} />], ['vaults', 'Vaults', () => <NotebookTabs size={16} />], ['res', 'Resources', () => <Package size={16} />], ['disc', 'Discover', () => <Compass size={16} />]];
 
   return (
     <div class="lib">
@@ -111,7 +118,7 @@ export function Library(props: { onClose: () => void }) {
       </aside>
       <section class="lib-main">
         <div class="lib-top">
-          <label class="lib-search"><Search size={15} /><input placeholder={`Search ${tab() === 'mcp' ? 'MCP servers' : tab() === 'res' ? 'resources' : tab()}…`} value={q()} onInput={(e) => setQ(e.currentTarget.value)} /></label>
+          <label class="lib-search"><Search size={15} /><input placeholder={`Search ${tab() === 'mcp' ? 'MCP servers' : tab() === 'res' ? 'resources' : tab() === 'disc' ? 'the discovered catalog' : tab()}…`} value={q()} onInput={(e) => setQ(e.currentTarget.value)} /></label>
           <Show when={dirty()}><button class="lib-restart" onClick={() => invoke('restart_app')}><RotateCw size={14} />Restart to load</button></Show>
         </div>
         <div class="lib-scroll">
@@ -149,6 +156,13 @@ export function Library(props: { onClose: () => void }) {
               )}</For>
             </div>
           </Show>
+          <Show when={tab() === 'disc'}>
+            <Discover q={q} onMcp={() => setDirty(true)} onVault={async (name, path) => {
+              const id = vid(name);
+              await invoke('mcp_set', { name: id, entry: vaultEntry(path) }); put(setMcps, id, true); setDirty(true);
+              setVaults((l) => l.some((x) => x.path === path) ? l : [...l, { name, path }]);
+            }} />
+          </Show>
           <Show when={tab() === 'vaults'}>
             <Show when={vaultList().length}>
               <h3 class="lib-h">Your vaults</h3>
@@ -165,7 +179,7 @@ export function Library(props: { onClose: () => void }) {
               <For each={tplList()}>{(t) => {
                 const on = () => mcps().has(vid(t.name));
                 return (
-                  <Card on={on()} icon={<Ic n={t.icon} />} title={t.name} note={t.note} tag={`${t.files.length} notes`}>
+                  <Card on={on()} icon={<Ic n={t.icon} />} title={t.name} note={t.note} tag={t.src ? `Source · ${t.src.license}` : `${t.files.length} notes`}>
                     <Show when={on()} fallback={<Toggle on={false} id={t.id} add="Create" onClick={() => createVault(t)} />}>
                       <button class="lib-tg on" onClick={() => { const v = vaults().find((x) => x.name === t.name); if (v) invoke('open_path', { path: v.path }).catch(() => {}); }}><FolderOpen size={13} />Open</button>
                     </Show>

@@ -1,5 +1,5 @@
 // The swarm sheet (pick your agents) and the live swarm card in the chat.
-import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
+import { createMemo, createSignal, For, Index, onCleanup, Show } from 'solid-js';
 import { state, open, answer } from './store';
 import { roleOf, merge, forget, laneState, swarmsOf, type Member, type Swarm, type Lane } from './swarm';
 import { Icon } from './icons';
@@ -12,21 +12,23 @@ function Avatar(props: { role: string; live?: boolean; status?: string }) {
   return <i class="sw-dot" classList={{ live: props.live }} data-s={props.status} />;
 }
 
-/* ---------- the live card ---------- */
+/* ---------- the live card: one quiet row per agent, Claude Code style ---------- */
 function LaneView(props: { l: Lane; since: number }) {
   const st = createMemo(() => laneState(props.l));
   const [open_, setOpen] = createSignal(false);
   const r = () => roleOf(props.l.role);
-  const preview = () => st().text.split('\n').filter(Boolean).slice(-3).join('\n');
+  const line = () => st().doing || st().text.split('\n').map((x) => x.trim()).filter(Boolean).slice(-1)[0] || (st().status === 'waiting' ? 'Queued' : st().status === 'working' ? 'Thinking' : '');
+  const label = () => ({ working: '', asking: 'Needs you', done: 'Done', failed: 'Failed', waiting: 'Queued' } as Record<string, string>)[st().status];
   return (
-    <div class="sw-lane" data-s={st().status}>
-      <div class="sw-lane-h">
-        <Avatar role={props.l.role} live={st().status === 'working'} status={st().status} />
-        <div class="sw-lane-t"><b>{r().name}</b><small>{modelName(props.l.model)}</small></div>
-        <span class="sw-st" data-s={st().status}>
-          {st().status === 'working' ? st().verb || 'Working' : st().status === 'asking' ? 'Needs you' : st().status === 'done' ? 'Done' : st().status === 'failed' ? 'Failed' : 'Starting'}
-        </span>
-      </div>
+    <div class="sw2-lane" data-s={st().status} classList={{ 'sw2-open': open_() }}>
+      <button class="sw2-row" onClick={() => setOpen(!open_())}>
+        <span class="sw2-dot" data-s={st().status} />
+        <b class="sw2-name">{props.l.name || r().name}</b>
+        <span class="sw2-role">{r().name}</span>
+        <span class="sw2-line" classList={{ 'sw2-shimmer': st().status === 'working' && !st().doing }}>{line()}</span>
+        <span class="sw2-meta">{modelName(props.l.model)}{st().tools ? ` · ${st().tools} tool${st().tools === 1 ? '' : 's'}` : ''}</span>
+        <Show when={label()}><span class="sw2-st" data-s={st().status}>{label()}</span></Show>
+      </button>
       <Show when={st().asks.length}>
         <div class="sw-ask">
           <span>Wants to {st().asks[0].action.replace(/[_.]/g, ' ')}{st().asks[0].resources?.[0] && st().asks[0].resources[0] !== '*' ? `: ${st().asks[0].resources[0]}` : ''}</span>
@@ -34,14 +36,12 @@ function LaneView(props: { l: Lane; since: number }) {
           <button class="btn" onClick={() => answer(props.l.sid, st().asks[0].id, 'reject')}>Deny</button>
         </div>
       </Show>
-      <Show when={open_()} fallback={<div class="sw-text" classList={{ empty: !preview() }}>{preview() || (st().status === 'working' ? 'Thinking it through…' : 'Waiting to start…')}</div>}>
-        <div class="sw-full"><Markdown text={st().text || '(nothing yet)'} /></div>
+      <Show when={open_()}>
+        <div class="sw2-body">
+          <Show when={st().text} fallback={<p class="sw2-none">Nothing written yet.</p>}><Markdown text={st().text} /></Show>
+          <button class="sw2-go" onClick={() => open(props.l.sid)}>Open chat</button>
+        </div>
       </Show>
-      <div class="sw-lane-f">
-        <span>{st().tools ? `${st().tools} tool${st().tools === 1 ? '' : 's'}` : ''}</span>
-        <Show when={st().text}><button onClick={() => setOpen(!open_())}>{open_() ? 'Less' : 'Read all'}</button></Show>
-        <button onClick={() => open(props.l.sid)}>Open</button>
-      </div>
     </div>
   );
 }
@@ -58,16 +58,17 @@ function Card(props: { sw: Swarm }) {
   let fired = false;
   createMemo(() => { if (all() && props.sw.auto && !props.sw.merged && !fired && states().some((s) => s.text)) { fired = true; merge(props.sw); } });
   return (
-    <section class="sw-card" classList={{ done: all() }}>
-      <header class="sw-card-h">
+    <section class="sw-card sw2" classList={{ done: all() }}>
+      <header class="sw2-h">
         <Icon.swarm />
-        <div class="sw-card-t"><span>{props.sw.task}</span></div>
-        <small class="sw-time">{finished()}/{props.sw.lanes.length} · {all() ? 'done' : secs()}</small>
+        <span class="sw2-task" title={props.sw.task}>{props.sw.task}</span>
+        <small class="sw2-time">{finished()}/{total()} · {all() ? 'done' : secs()}</small>
       </header>
-      <div class="sw-lanes">
-        <For each={props.sw.lanes}>{(l) => <LaneView l={l} since={props.sw.started} />}</For>
+      <div class="sw2-bar"><i style={{ width: `${pct()}%` }} /></div>
+      <div class="sw2-lanes">
+        <Index each={props.sw.lanes}>{(l) => <LaneView l={l()} since={props.sw.started} />}</Index>
       </div>
-      <footer class="sw-card-f">
+      <footer class="sw-card-f sw2-f">
         <Show when={props.sw.merged} fallback={
           <button class="link-btn strong" disabled={!states().some((s) => s.text)} onClick={() => merge(props.sw)}>{all() ? 'Combine results' : 'Combine what is ready'}</button>
         }><span class="sw-merged">Combined below</span></Show>

@@ -23,10 +23,14 @@ mod terminal;
 mod checkpoint;
 mod computer;
 mod apps;
+mod kb;
+mod discover;
+mod voice;
 mod catalog;
 mod webai;
 mod make;
 mod update;
+mod accounts;
 
 const PORT: &str = "3085";
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -63,7 +67,7 @@ fn service_file() -> PathBuf {
 
 /// The bundled CLI sits next to the app; in development it is the one the
 /// current install ships.
-fn cli_path() -> PathBuf {
+pub(crate) fn cli_path() -> PathBuf {
     if let Ok(p) = std::env::var("OLLIECODE_CLI") {
         return PathBuf::from(p);
     }
@@ -168,8 +172,11 @@ async fn pick_folder(start: Option<String>) -> Option<String> {
 }
 
 #[tauri::command]
-async fn pick_files(start: Option<String>) -> Vec<String> {
-    let mut d = rfd::FileDialog::new().set_title("Attach files");
+async fn pick_files(start: Option<String>, media: Option<bool>) -> Vec<String> {
+    let mut d = rfd::FileDialog::new().set_title(if media == Some(true) { "Attach images or videos" } else { "Attach files" });
+    if media == Some(true) {
+        d = d.add_filter("Images, GIFs and videos", &["png", "jpg", "jpeg", "jfif", "gif", "webp", "avif", "bmp", "tif", "tiff", "svg", "ico", "heic", "heif", "apng", "mp4", "mov", "webm", "mkv", "avi", "m4v", "wmv", "flv", "mpg", "mpeg", "3gp", "ogv"]);
+    }
     if let Some(s) = start { d = d.set_directory(s); }
     tauri::async_runtime::spawn_blocking(move || d.pick_files()).await.ok().flatten().unwrap_or_default()
         .into_iter().map(|p| p.display().to_string()).collect()
@@ -215,6 +222,7 @@ fn open_external(url: String) -> Result<(), String> {
 }
 
 fn main() {
+    if std::env::args().any(|a| a == "--mcp") { kb::serve(); return; }
     tauri::Builder::default()
         .register_uri_scheme_protocol("artifact", |_ctx, req| artifact::serve(req.uri().path()))
         .plugin(tauri_plugin_notification::init())
@@ -246,7 +254,7 @@ fn main() {
             w.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![backend, open_external, pet::pet_cmd, pick_folder, pick_files, save_paste, smart::search_chats, smart::classify, smart::auto_approve, update::update_check, update::update_install, make::make_dir, make::app_mode, make::set_app_mode, make::make_take, themes::theme_palette, themes::themes, reveal, files::list_files, files::save_text, files::notify, files::apply_file_ops, files::project_context, files::project_commands, files::run_hook, artifact::set_artifact, artifact::open_artifact, oauth::oauth_listen, oauth::oauth_result, explorer::list_dir, explorer::git_status, explorer::git_branch, apps::apps_list, apps::apps_connect, apps::apps_open, apps::create_vault, catalog::skill_set, catalog::skill_list, catalog::mcp_set, catalog::mcp_names, catalog::restart_app, catalog::studio_mcp_path, catalog::obsidian_vaults, explorer::read_preview, explorer::reveal_file, explorer::open_path, browser::browser_open, browser::browser_bounds, browser::browser_show, browser::browser_reload, browser::browser_close, terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, checkpoint::cp_snapshot, checkpoint::cp_restore])
+        .invoke_handler(tauri::generate_handler![backend, accounts::account_list, accounts::account_key, accounts::account_login, open_external, pet::pet_cmd, pick_folder, pick_files, save_paste, smart::search_chats, smart::classify, smart::auto_approve, update::update_check, update::update_install, make::make_dir, make::app_mode, make::set_app_mode, make::make_take, themes::theme_palette, themes::themes, reveal, files::list_files, files::save_text, files::notify, files::apply_file_ops, files::project_context, files::project_commands, files::run_hook, files::hook_peek, artifact::set_artifact, artifact::open_artifact, oauth::oauth_listen, oauth::oauth_result, explorer::list_dir, explorer::git_status, explorer::git_branch, apps::apps_list, apps::apps_connect, apps::apps_open, apps::create_vault, apps::vault_clone, kb::kb_save_resources, kb::kb_exe, discover::discover_sync, discover::discover_index, discover::discover_repo, discover::discover_check_links, discover::mcp_audit, voice::voice_typing, catalog::skill_set, catalog::skill_list, catalog::mcp_set, catalog::mcp_names, catalog::restart_app, catalog::studio_mcp_path, catalog::obsidian_vaults, explorer::read_preview, explorer::reveal_file, explorer::open_path, browser::browser_open, browser::browser_bounds, browser::browser_show, browser::browser_reload, browser::browser_close, terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, checkpoint::cp_snapshot, checkpoint::cp_restore])
         .build(tauri::generate_context!())
         .expect("failed to build WestCode")
         .run(|app, event| {

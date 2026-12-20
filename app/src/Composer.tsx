@@ -4,7 +4,7 @@ import { ArtifactsButton } from './Artifact';
 import { ask } from './dialog';
 import { Queue, ContextMeter, PinnedTodos } from './AgentBits';
 import { Picker, type Item } from './Picker';
-import { Zap, ChevronRight, RotateCcw } from 'lucide-solid';
+import { Zap, ChevronRight, RotateCcw, Mic, ImagePlus } from 'lucide-solid';
 import { state, send, stop, currentModel, pickModel, loadModels, agentNow, pickAgent, teamNote } from './store';
 import { COMMANDS, parse, type Cmd } from './commands';
 import { cmdIcon } from './cmdIcons';
@@ -175,6 +175,29 @@ export function Composer() {
     setFiles((l) => [...l, ...paths.filter((p) => !l.includes(p))].slice(0, 10));
     for (const p of paths) if (isImage(p) && !thumbs.get(p)) preview(p).then((r) => r.data && thumbs.set(p, r.data)).catch(() => {});
   };
+  const [listening, setListening] = createSignal(false);
+  // browser speech recognition when the WebView has it, otherwise Windows voice typing into the box
+  const voice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    ta.focus();
+    if (SR && !listening()) {
+      try {
+        const r = new SR(); r.interimResults = false; r.continuous = false; r.lang = navigator.language;
+        r.onresult = (e: any) => { const t = Array.from(e.results).map((x: any) => x[0].transcript).join(' '); put((text() ? text() + ' ' : '') + t); };
+        r.onerror = () => { setListening(false); invoke('voice_typing'); };
+        r.onend = () => setListening(false);
+        setListening(true); r.start(); return;
+      } catch { setListening(false); }
+    }
+    invoke('voice_typing');
+  };
+  const MEDIA = /\.(png|jpe?g|jfif|gif|webp|avif|bmp|tiff?|svg|ico|heic|heif|apng|mp4|mov|webm|mkv|avi|m4v|wmv|flv|mpe?g|3gp|ogv)$/i;
+  const attachImages = async () => {
+    const all = await invoke<string[]>('pick_files', { start: state.project || null, media: true });
+    const ok = all.filter((p) => MEDIA.test(p));
+    if (all.length > ok.length) say('Only images, GIFs and videos can be attached here.');
+    add(ok); ta.focus();
+  };
   const attach = async () => { add(await invoke<string[]>('pick_files', { start: state.project || null })); ta.focus(); };
   const say = (t: string) => { setNote(t); setTimeout(() => setNote((n) => (n === t ? null : n)), 2600); };
   const put = (t: string) => { setText(t); ta.value = t; ta.focus(); ta.setSelectionRange(t.length, t.length); queueMicrotask(fit); };
@@ -290,7 +313,7 @@ export function Composer() {
         <Show when={files().length}>
           <div class="files">
             <For each={files()}>{(f) => (
-              <span class="file" title={f}>
+              <span class="file" classList={{ 'file-img': !!thumbs.get(f) }} title={f}>
                 <Show when={thumbs.get(f)} fallback={<Icon.file />}>{(src) => <img src={src()} alt="" role="button" title="Preview" onClick={() => openLightbox([{ path: f, src: src() }])} />}</Show>
                 {baseName(f)}
                 <button aria-label={`Remove ${baseName(f)}`} onClick={() => setFiles((l) => l.filter((x) => x !== f))}><Icon.close /></button>
@@ -301,7 +324,7 @@ export function Composer() {
         <textarea ref={ta} rows={1} placeholder={mode() === 'chat' ? 'Message WestCode…' : state.active ? 'Reply…' : 'How can I help?'} value={text()}
           onInput={(e) => { dispatchEvent(new Event('oc:typing')); setText(e.currentTarget.value); setPick(0); if (e.currentTarget.value) setSlashAll(false); fit(); watchAt(); }} onClick={watchAt} onKeyDown={onKey} onPaste={onPaste} />
         <div class="composer-bar">
-          <ArtifactsButton /><button class="tb-btn clip" aria-label="Attach files" title="Attach files" onClick={attach}><Icon.clip /></button>
+          <ArtifactsButton /><button class="tb-btn clip" aria-label="Attach files" title="Attach files" onClick={attach}><Icon.clip /></button><button class="tb-btn clip" aria-label="Attach images or videos" title="Attach images, GIFs or videos" onClick={attachImages}><ImagePlus size={16} /></button><button class="tb-btn clip" classList={{ on: listening() }} aria-label="Voice input" title="Voice input (Windows voice typing, Win+H)" onClick={voice}><Mic size={16} /></button>
           <Show when={mode() !== 'chat'}><PermChip /></Show>
           <Show when={mode() === 'plan'}><button class="chip planchip" title="Plan mode: read-only. Click to go back to Code" onClick={() => pickAgent('build')}>Plan</button></Show>
           <div class="spacer" />

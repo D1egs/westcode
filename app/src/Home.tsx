@@ -6,9 +6,24 @@ import { state, projects, setProject } from './store';
 import { baseName } from './api';
 import { Pop } from './Sidebar';
 
+const LINES: [string, string, string][] = [
+  ['What should we build in ', '?', 'What should we build?'],
+  ["What's next for ", '?', "What's next?"],
+  ['Ready when you are in ', '.', 'Ready when you are.'],
+  ['What are we making in ', ' today?', 'What are we making today?'],
+  ['Pick up where you left off in ', '?', 'Where should we start?'],
+  ['What needs fixing in ', '?', 'What needs fixing?'],
+  ['Got an idea for ', '?', 'Got an idea?'],
+  ['Let\'s ship something in ', '.', "Let's ship something."],
+  ['What should ', ' do next?', 'What should we make next?'],
+  ['Saddle up: what\'s the plan for ', '?', "Saddle up: what's the plan?"],
+];
+
 export function HomeTitle(props: { season?: string }) {
   const name = () => (state.project ? baseName(state.project) : '');
-  return <h1>{props.season || (name() ? <>What should we build in <span class="h-proj">{name()}</span>?</> : 'What should we build?')}</h1>;
+  // a different opener each time the home screen shows
+  const pick = LINES[Math.floor(Math.random() * LINES.length)];
+  return <h1>{props.season || (name() ? <>{pick[0]}<span class="h-proj">{name()}</span>{pick[1]}</> : pick[2])}</h1>;
 }
 
 export function HomeContext() {

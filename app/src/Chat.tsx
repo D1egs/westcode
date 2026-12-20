@@ -3,7 +3,7 @@ import './chat2.css';
 import { Dynamic } from 'solid-js/web';
 import * as L from 'lucide-solid';
 import { checkpointFor, restore } from './checkpoints';
-import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, Index } from 'solid-js';
 import { state, answer, send } from './store';
 import { SwarmCards } from './SwarmUI';
 import { textOf, editInComposer } from './extras';
@@ -225,9 +225,10 @@ function Steps(props: { items: Block[]; live: boolean; root?: string }) {
       </button>
       <Show when={open() || running()}>
         <div class="steps-b">
-          <For each={props.items}>{(b) => (b.kind === 'thought'
-            ? <Thought text={(b as any).text} ms={(b as any).ms} live={false} />
-            : <Tool b={b as any} root={props.root} />)}</For>
+          <Index each={props.items}>{(b) => (
+            <Show when={b().kind === 'thought'} fallback={<Tool b={b() as any} root={props.root} />}>
+              <Thought text={(b() as any).text} ms={(b() as any).ms} live={false} />
+            </Show>)}</Index>
         </div>
       </Show>
     </div>
@@ -255,17 +256,18 @@ function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?:
         <div class="turn-who"><ProvIcon p={md().providerID} m={md().id} /><span>{cleanName(state.models.find((x) => x.id === md().id && x.providerID === md().providerID)?.name || md().id)}</span></div>
       )}</Show>
       <Show when={empty()}><div class="err quiet">No response from the model.</div></Show>
-      <For each={groups()}>
+      {/* Index keeps each row mounted while the reply streams, so nothing flickers or resets */}
+      <Index each={groups()}>
         {(g, gi) => (
           <Switch>
-            <Match when={g.kind === 'text'}><Markdown text={(g.items[0] as any).text} class="reply" /></Match>
-            <Match when={g.kind === 'todos'}><TodoList items={(g.items[0] as any).items} /></Match>
-            <Match when={g.kind === 'steps'}>
-              <Steps items={g.items} live={props.live && gi() === groups().length - 1} root={props.sid ? state.sessions.find((x) => x.id === props.sid)?.location?.directory : undefined} />
+            <Match when={g().kind === 'text'}><Markdown text={(g().items[0] as any).text} class="reply" /></Match>
+            <Match when={g().kind === 'todos'}><TodoList items={(g().items[0] as any).items} /></Match>
+            <Match when={g().kind === 'steps'}>
+              <Steps items={g().items} live={props.live && gi === groups().length - 1} root={props.sid ? state.sessions.find((x) => x.id === props.sid)?.location?.directory : undefined} />
             </Match>
           </Switch>
         )}
-      </For>
+      </Index>
       <Show when={props.m.error && !/abort|interrupt/i.test(String(props.m.error?.name || '') + (props.m.error?.message || ''))}>
         <div class="err">{props.m.error?.message || props.m.error?.name || 'The model returned an error.'}</div>
       </Show>
