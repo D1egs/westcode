@@ -1,6 +1,6 @@
 // The swarm sheet (pick your agents) and the live swarm card in the chat.
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
-import { state, currentModel, open, answer } from './store';
+import { state, open, answer } from './store';
 import { roleOf, merge, forget, laneState, swarmsOf, type Member, type Swarm, type Lane } from './swarm';
 import { Icon } from './icons';
 import { Markdown } from './Markdown';
@@ -51,8 +51,9 @@ function Card(props: { sw: Swarm }) {
   const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
   const states = createMemo(() => props.sw.lanes.map(laneState));
   const finished = () => states().filter((s) => s.status === 'done' || s.status === 'failed').length;
-  const all = () => finished() === props.sw.lanes.length;
-  const pct = () => Math.round((finished() / props.sw.lanes.length) * 100);
+  const total = () => Math.max(props.sw.total || 0, props.sw.lanes.length, 1);
+  const all = () => props.sw.lanes.length > 0 && finished() === total();
+  const pct = () => Math.round((finished() / total()) * 100);
   const secs = () => { const s = Math.round((now() - props.sw.started) / 1000); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; };
   let fired = false;
   createMemo(() => { if (all() && props.sw.auto && !props.sw.merged && !fired && states().some((s) => s.text)) { fired = true; merge(props.sw); } });

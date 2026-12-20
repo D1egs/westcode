@@ -1,6 +1,6 @@
 // Looks: everything about how WestCode looks, in one page with a section rail.
 import { createEffect, createMemo, createSignal, For, JSX, on, onCleanup, onMount, Show } from 'solid-js';
-import { prefs, setPref, themeList, themeOf, lookOf, LOOKS, WALLPAPERS, UI_FONTS, READ_FONTS, MONO_FONTS, resetLooks, pickTheme, setMode, type Prefs, type Theme, type Wallpaper } from './prefs';
+import { prefs, setPref, themeList, lookOf, LOOKS, WALLPAPERS, UI_FONTS, READ_FONTS, MONO_FONTS, resetLooks, pickTheme, setMode, type Prefs, type Theme, type Wallpaper } from './prefs';
 import { drawThumb, mediaUrl, saveMedia } from './wallpaper';
 import { Icon, ICON_PACKS } from './icons';
 import { SECRETS } from './secrets';

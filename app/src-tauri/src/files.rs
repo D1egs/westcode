@@ -81,7 +81,7 @@ pub fn apply_file_ops(root: String, ops: Vec<FileOp>) -> Result<usize, String> {
                 if f.exists() {
                     let bin = std::path::Path::new(&root).join(".westcode-trash");
                     std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
-                    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
                     let name = format!("{stamp}-{}", f.file_name().and_then(|n| n.to_str()).unwrap_or("file"));
                     std::fs::rename(&f, bin.join(name)).map_err(|e| e.to_string())?;
                     done += 1;
@@ -111,13 +111,33 @@ pub async fn project_context(root: String) -> String {
         let mut out = String::new();
         let read = |name: &str, max: usize| -> Option<String> {
             let t = std::fs::read_to_string(base.join(name)).ok()?;
-            let t = t.trim();
+            let t = t.trim_start_matches('\u{feff}').trim();
             if t.is_empty() { return None; }
             Some(if t.len() > max { format!("{}\n…", &t[..t.char_indices().take_while(|(i, _)| *i < max).last().map(|(i, c)| i + c.len_utf8()).unwrap_or(0)]) } else { t.to_string() })
         };
-        for f in ["AGENTS.md", "CLAUDE.md", ".westcode/rules.md", ".cursorrules"] {
-            if let Some(t) = read(f, 2500) { out.push_str(&format!("## {f}\n{t}\n\n")); break; }
+        // project rules: a WestCode or Claude rules file wins; AGENTS.md is the fallback when there is no other
+        // instruction (searched up to 4 parent folders for monorepos), then a global ~/AGENTS.md
+        let cap = |t: String, max: usize| if t.len() > max { format!("{}\n…", &t[..t.char_indices().take_while(|(i, _)| *i < max).last().map(|(i, c)| i + c.len_utf8()).unwrap_or(0)]) } else { t };
+        let file = |p: std::path::PathBuf| std::fs::read_to_string(p).ok().map(|t| t.trim_start_matches('\u{feff}').trim().to_string()).filter(|t| !t.is_empty());
+        let mut rules: Option<(String, String)> = None;
+        for f in [".westcode/rules.md", "WESTCODE.md", "CLAUDE.md", ".cursorrules"] {
+            if let Some(t) = read(f, 8000) { rules = Some((f.to_string(), t)); break; }
         }
+        if rules.is_none() {
+            let mut dir = Some(base);
+            for _ in 0..5 {
+                let Some(d) = dir else { break };
+                if let Some(t) = file(d.join("AGENTS.md")) { rules = Some((if d == base { "AGENTS.md".into() } else { format!("AGENTS.md (from {})", d.display()) }, cap(t, 8000))); break; }
+                dir = d.parent();
+            }
+        }
+        if rules.is_none() {
+            let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+            for p in [std::path::Path::new(&home).join("AGENTS.md"), std::path::Path::new(&home).join(".config").join("westcode").join("AGENTS.md")] {
+                if let Some(t) = file(p) { rules = Some(("AGENTS.md (global)".into(), cap(t, 6000))); break; }
+            }
+        }
+        if let Some((name, t)) = rules { out.push_str(&format!("## {name}\n{t}\n\n")); }
         for f in ["README.md", "readme.md", "README.txt"] {
             if let Some(t) = read(f, 900) { out.push_str(&format!("## {f} (start)\n{t}\n\n")); break; }
         }

@@ -3,7 +3,7 @@
 import { createSignal } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
 
-export type SidePanel = 'files' | 'browser' | 'launch' | 'side' | 'tasks' | null;
+export type SidePanel = 'files' | 'browser' | 'launch' | 'side' | 'tasks' | 'summary' | 'agents' | null;
 // the browser never reopens by itself at startup
 export const [panel, setPanel] = createSignal<SidePanel>(((p) => (p === 'browser' ? null : p))(localStorage.getItem('oc:panel') as SidePanel) || null);
 export const togglePanel = (p: Exclude<SidePanel, null>) => { const n = panel() === p ? null : p; setPanel(n); localStorage.setItem('oc:panel', n || ''); };

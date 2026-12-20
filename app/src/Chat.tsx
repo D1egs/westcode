@@ -1,6 +1,7 @@
 import { forkAt } from './agentx';
 import './chat2.css';
 import { Dynamic } from 'solid-js/web';
+import * as L from 'lucide-solid';
 import { checkpointFor, restore } from './checkpoints';
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { state, answer, send } from './store';
@@ -14,6 +15,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { Markdown } from './Markdown';
 import type { RawMessage } from './api';
 import { prefs } from './prefs';
+import { ProvIcon, cleanName } from './Composer';
 import { cleanPrompt } from './hidden';
 import { hookRuns, type HookRun } from './hooks';
 import { Thumbs } from './Thumb';
@@ -40,12 +42,20 @@ function Thought(props: { text: string; ms?: number; live: boolean }) {
 
 const toolIcon = (v: string) => {
   const k = v.toLowerCase();
-  if (/bash|shell|run|command/.test(k)) return Icon.term;
-  if (/edit|write|patch|create/.test(k)) return Icon.edit;
-  if (/read|list|glob|grep|search/.test(k)) return k.includes('web') ? Icon.globe : Icon.read;
-  if (/web|fetch/.test(k)) return Icon.globe;
-  if (/task|agent/.test(k)) return Icon.swarm;
-  return Icon.bolt;
+  if (/bash|shell|run|command|terminal|powershell/.test(k)) return L.SquareTerminal;
+  if (/^write|create/.test(k)) return L.FilePlus2;
+  if (/edit|patch|replace/.test(k)) return L.FilePen;
+  if (/grep|search/.test(k)) return k.includes('web') ? L.Globe : L.TextSearch;
+  if (/glob|list|ls/.test(k)) return L.FolderTree;
+  if (/read|view|open/.test(k)) return L.FileText;
+  if (/screenshot|image|look/.test(k)) return L.Image;
+  if (/click|type|key|scroll|move|computer/.test(k)) return L.MousePointerClick;
+  if (/browser|navigate|playwright|page/.test(k)) return L.AppWindow;
+  if (/web|fetch|http/.test(k)) return L.Globe;
+  if (/task|agent|swarm/.test(k)) return L.Bot;
+  if (/todo|plan/.test(k)) return L.ListTodo;
+  if (/think|reason/.test(k)) return L.Sparkles;
+  return L.Wrench;
 };
 
 const SHOW = 12;
@@ -96,14 +106,13 @@ function Tool(props: { b: Block & { kind: 'tool' }; root?: string }) {
   return (
     <div class="tool" data-s={props.b.status} data-v={props.b.verb} classList={{ open: open() }}>
       <button class="tool-h" aria-expanded={more() ? open() : undefined} onClick={() => { if (!more()) return; setEver(true); setOpen(!open()); }}>
-        <i class="tdot" />
+        <span class="wc-tic" data-s={props.b.status}><Show when={props.b.status === 'running'} fallback={<Dynamic component={I()} size={15} />}><Icon.spin /></Show></span>
         <b>{props.b.verb}</b>
         <Show when={props.b.arg}><span class="arg">{props.b.arg}</span></Show>
         <Show when={props.b.add || props.b.del}>
           <span class="diff"><Show when={props.b.add}><ins>+{props.b.add}</ins></Show><Show when={props.b.del}><del>−{props.b.del}</del></Show></span>
         </Show>
         <span class="tool-sp" />
-        <Show when={props.b.status === 'running'} fallback={<Dynamic component={I()} />}><Icon.spin /></Show>
         <Show when={more()}><span class="tool-chev"><Icon.down /></span></Show>
       </button>
       <Show when={summary(props.b)}><div class="tool-sum"><span class="tree"><Icon.tree /></span>{summary(props.b)}</div></Show>
@@ -242,6 +251,9 @@ function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?:
   return (
     <Show when={!empty() || (props.last && !aborted())} fallback={null}>
     <div class="turn" classList={{ streaming: props.live }}>
+      <Show when={props.m.model}>{(md) => (
+        <div class="turn-who"><ProvIcon p={md().providerID} m={md().id} /><span>{cleanName(state.models.find((x) => x.id === md().id && x.providerID === md().providerID)?.name || md().id)}</span></div>
+      )}</Show>
       <Show when={empty()}><div class="err quiet">No response from the model.</div></Show>
       <For each={groups()}>
         {(g, gi) => (
@@ -387,9 +399,9 @@ export function Chat(props: { sid: string }) {
               </div></Match>
               <Match when={m.type === 'assistant'}><Assistant m={m} live={!!live() && m.id === (state.liveMsg[props.sid] ?? lastAssistant())} last={m.id === lastAssistant()} retry={retry} sid={props.sid} before={prevUser(off() + i())} /></Match>
               <Match when={m.type === 'idle' && m.outcome === 'interrupted'}><div class="note">Interrupted</div></Match>
-              <Match when={m.type === 'idle' && m.outcome === 'failed'}><div class="note err">{(m as any).error?.message || 'The turn failed.'}</div></Match>
+              <Match when={m.type === 'idle' && m.outcome === 'failed' && !(state.msgs[props.sid] || []).some((x: any) => x.type === 'assistant' && x.error && (x.error.message || x.error.name) === ((m as any).error?.message || (m as any).error?.name))}><div class="note err">{(m as any).error?.message || 'The turn failed.'}</div></Match>
               <Match when={m.type === 'compaction'}><Compacted m={m as any} /></Match>
-              <Match when={m.type === 'shell'}><div class="tool" data-s="done"><div class="tool-h"><i class="dot" /><b>Bash</b><span class="arg">({(m as any).command})</span></div></div></Match>
+              <Match when={m.type === 'shell'}><div class="tool" data-s="done"><div class="tool-h"><span class="wc-tic"><L.SquareTerminal size={15} /></span><b>Bash</b><span class="arg">({(m as any).command})</span></div></div></Match>
             </Switch>
             <SwarmCards sid={props.sid} from={off() + i() === 0 ? 0 : m.time.created} to={next(off() + i())} />
           </>)}

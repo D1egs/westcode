@@ -49,3 +49,6 @@
 .fnt-ok { position: absolute; top: 8px; right: 8px; color: var(--accent); }
 /* icon packs: a full sample row */
 .ipp { display: flex; gap: 10px; flex-wrap: wrap; }
+/* keep the page title clear of the sticky search bar */
+.lk-bar.sticky { margin-top: 0 !important; padding-top: 12px !important; }
+.lk-h { position: relative; z-index: 5; margin-bottom: 4px; }

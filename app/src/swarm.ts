@@ -1,6 +1,7 @@
 // Swarm: several agents work on one task at once, each in its own chat, and
 // report back through a live card in the chat that started them.
 import { createStore } from 'solid-js/store';
+import { createEffect, createRoot } from 'solid-js';
 import * as api from './api';
 import { state, open, rename, send, currentModel, quiet, watch, titleOf } from './store';
 
@@ -17,9 +18,10 @@ export const ROLES: Role[] = [
 ];
 export const roleOf = (id: string) => ROLES.find((r) => r.id === id) || ROLES[0];
 
-export type Member = { role: string; model: api.ModelRef | null };
-export type Lane = Member & { sid: string };
-export type Swarm = { id: string; parent: string; task: string; lanes: Lane[]; started: number; merged?: boolean; auto: boolean };
+export type Member = { role: string; model: api.ModelRef | null; name?: string; job?: string };
+export type Lane = Member & { sid: string; name?: string };
+export type TeamMsg = { from: string; to: string; text: string; at: number };
+export type Swarm = { id: string; parent: string; task: string; lanes: Lane[]; started: number; merged?: boolean; auto: boolean; chat?: TeamMsg[]; total?: number };
 
 export const PRESETS: { id: string; name: string; note: string; members: (m: api.ModelRef | null) => Member[] }[] = [
   { id: 'trio', name: 'Trio', note: 'Architect, Builder, Reviewer', members: (m) => ['architect', 'builder', 'reviewer'].map((role) => ({ role, model: m })) },
@@ -59,21 +61,40 @@ export async function launch(task: string, members: Member[], auto = true) {
     rename(parent, 'Swarm: ' + task.slice(0, 48));
     await open(parent);
   }
-  const lanes: Lane[] = await Promise.all(members.map(async (m, i) => {
-    const r = roleOf(m.role);
-    const model = m.model || currentModel() || undefined;
-    const c = await api.createSession({ location: dir ? { directory: dir } : undefined, model, agent: r.agent });
-    quiet.add(c.id);
-    rename(c.id, `${r.name} · ${task.slice(0, 40)}`);
-    await watch(c.id);
-    const others = members.filter((_, j) => j !== i).map((o) => roleOf(o.role).name).join(', ');
-    const body = `${r.brief}\n\nYou are one of ${members.length} agents working on this at the same time${others ? ` (the others: ${others})` : ''}. Stay inside your role.\n\nTask: ${task}`;
-    await api.prompt(c.id, body, [], { displayText: task });
-    return { ...m, model: model || null, sid: c.id };
-  }));
-  setSwarms('list', (l) => [...l, { id: crypto.randomUUID(), parent: parent!, task, lanes, started: Date.now(), auto }]);
+  // big swarms queue: only RUN_AT_ONCE agents work at the same time, the rest start as slots free up
+  const id = crypto.randomUUID();
+  setSwarms('list', (l) => [...l, { id, parent: parent!, task, lanes: [], started: Date.now(), auto, total: members.length }]);
   persist();
+  const roles = [...new Set(members.map((m) => roleOf(m.role).name))].join(', ');
+  const roster = [...new Set(members.map((m) => m.name ? `${m.name} (${roleOf(m.role).name})` : ''))].filter(Boolean);
+  const rosterLine = roster.length ? `\nYour teammates: ${roster.slice(0, 40).join(', ')}${roster.length > 40 ? ` and ${roster.length - 40} more` : ''}.` : '';
+  const count: Record<string, number> = {};
+  const alive = () => swarms.list.some((x) => x.id === id && !x.merged);
+  const busy = () => (swarms.list.find((x) => x.id === id)?.lanes || []).filter((l) => ['working', 'asking'].includes(laneState(l).status)).length;
+  for (let i = 0; i < members.length; i++) {
+    while (alive() && busy() >= RUN_AT_ONCE) await new Promise((ok) => setTimeout(ok, 1500));
+    if (!alive()) break; // dismissed or merged: stop starting agents
+    const m = members[i]; const r = roleOf(m.role);
+    const n = (count[r.id] = (count[r.id] || 0) + 1);
+    // the AI may name its own team members; otherwise role + number
+    const taken = new Set((swarms.list.find((x) => x.id === id)?.lanes || []).map((l) => l.name));
+    let name = m.name || (members.filter((x) => x.role === m.role).length > 1 ? `${r.name} ${n}` : r.name);
+    for (let k = 2; taken.has(name); k++) name = `${m.name || r.name}${k}`;
+    try {
+      const model = m.model || currentModel() || undefined;
+      const c = await api.createSession({ location: dir ? { directory: dir } : undefined, model, agent: r.agent });
+      quiet.add(c.id);
+      rename(c.id, `${name} · ${task.slice(0, 40)}`);
+      await watch(c.id);
+      const body = `${r.brief}${m.job ? `\n\nYour job on this team: ${m.job}` : ''}\n\nYou are ${name}, one of ${members.length} agents on this task (roles: ${roles}). Stay inside your role.${rosterLine}\n\nYou can message teammates: put a line on its own starting with @Name: or @RoleName: (for example @Nova: please check the auth change) or @Team: for everyone. Messages from teammates arrive as [Team] notes; use them, and reply the same way when it helps.\n\nTask: ${task}`;
+      setSwarms('list', (x) => x.id === id, 'lanes', (ls) => [...ls, { ...m, model: model || null, sid: c.id, name }]);
+      persist();
+      await api.prompt(c.id, body, [], { displayText: task });
+      await new Promise((ok) => setTimeout(ok, 800));
+    } catch (e) { console.warn('swarm agent failed to start', e); await new Promise((ok) => setTimeout(ok, 5000)); }
+  }
 }
+export const RUN_AT_ONCE = 100;
 
 /** hand every agent's result to the main chat and ask it to combine them */
 export async function merge(sw: Swarm) {
@@ -90,3 +111,46 @@ export async function merge(sw: Swarm) {
 export function forget(sw: Swarm) { setSwarms('list', (l) => l.filter((x) => x.id !== sw.id)); persist(); }
 export const laneTitle = (sid: string) => { const s = state.sessions.find((x) => x.id === sid); return s ? titleOf(s) : ''; };
 
+
+/* ---------- team channel: agents message each other ---------- */
+const sent = new Set<string>(JSON.parse(localStorage.getItem('oc:team-sent') || '[]'));
+const mark = (k: string) => { sent.add(k); localStorage.setItem('oc:team-sent', JSON.stringify([...sent].slice(-400))); };
+const AT = /^\s*@([A-Za-z]+\d*)\s*:\s*(.+)$/gm;
+
+const HOPS = 40; // a swarm stops relaying after this many messages, so agents cannot chat forever
+async function deliver(sw: Swarm, from: Lane, toRole: string, text: string) {
+  if ((sw.chat?.length || 0) >= HOPS) return;
+  const fromName = from.name || roleOf(from.role).name;
+  const live = (l: Lane) => laneState(l).status !== 'done' && laneState(l).status !== 'failed';
+  const targets = sw.lanes.filter((l) => l.sid !== from.sid && live(l) && (toRole === 'team' || roleOf(l.role).name.toLowerCase() === toRole || l.role === toRole || l.name?.toLowerCase().replace(/\s+/g, '') === toRole))
+    .sort((a, b) => Number(b.role === from.role) - Number(a.role === from.role)).slice(0, 12);
+  if (!targets.length) return;
+  const msg: TeamMsg = { from: fromName, to: toRole === 'team' ? 'Team' : targets[0].name || roleOf(targets[0].role).name, text, at: Date.now() };
+  setSwarms('list', (x) => x.id === sw.id, 'chat', (c) => [...(c || []), msg]); persist();
+  for (const t of targets) { try { await api.prompt(t.sid, `[Team] ${fromName}: ${text}`, [], { displayText: `${fromName}: ${text.slice(0, 80)}` }); } catch (e) { console.warn('team message failed', e); } }
+}
+
+createRoot(() => createEffect(() => {
+  for (const sw of swarms.list) {
+    if (sw.merged) continue;
+    for (const l of sw.lanes) {
+      const msgs = state.msgs[l.sid] || [];
+      for (const m of msgs) {
+        if (m.type !== 'assistant' || !m.time?.completed || m.time.completed < sw.started) continue;
+        const text = extractText(m);
+        for (const [, to, body] of text.matchAll(AT)) {
+          const k = `${m.id}:${to}:${body.slice(0, 40)}`;
+          if (sent.has(k)) continue; mark(k);
+          void deliver(sw, l, to.toLowerCase(), body.trim());
+        }
+      }
+      // a finished agent shares its result with the ones still working
+      const st = laneState(l);
+      const k = `done:${l.sid}`;
+      if (st.status === 'done' && !sent.has(k)) {
+        mark(k);
+        if (sw.lanes.some((o) => o.sid !== l.sid && laneState(o).status === 'working')) void deliver(sw, l, 'team', `I finished. My result:\n${st.text.slice(0, 1500)}`);
+      }
+    }
+  }
+}));

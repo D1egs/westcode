@@ -1,10 +1,13 @@
+import { Dynamic } from 'solid-js/web';
 ﻿import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { ArtifactsButton } from './Artifact';
 import { ask } from './dialog';
 import { Queue, ContextMeter, PinnedTodos } from './AgentBits';
 import { Picker, type Item } from './Picker';
+import { Zap, ChevronRight, RotateCcw } from 'lucide-solid';
 import { state, send, stop, currentModel, pickModel, loadModels, agentNow, pickAgent, teamNote } from './store';
 import { COMMANDS, parse, type Cmd } from './commands';
+import { cmdIcon } from './cmdIcons';
 import { setPref } from './prefs';
 import { Activity } from './Activity';
 import { Icon } from './icons';
@@ -15,12 +18,66 @@ import { prefs } from './prefs';
 import { isImage, openLightbox, preview } from './ui';
 
 const hue = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+const EFFORT_NAME: Record<string, string> = { none: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+function EffortSlider() {
+  const [open, setOpen] = createSignal(false);
+  const cur = () => currentModel();
+  const steps = createMemo(() => {
+    const c = cur(); const m = c && state.models.find((x) => x.id === c.id && x.providerID === c.providerID);
+    const v = (m?.variants || []).map((x) => x.id);
+    return v.sort((a, b) => (EFFORT_ORDER.indexOf(a) + 99) % 99 - (EFFORT_ORDER.indexOf(b) + 99) % 99);
+  });
+  const all = () => ['', ...steps()];
+  const idx = () => Math.max(0, all().indexOf(cur()?.variant || ''));
+  const name = (v: string) => (v ? EFFORT_NAME[v] || v[0].toUpperCase() + v.slice(1) : 'Default');
+  const set = (i: number) => { const c = cur(); if (!c) return; const v = all()[Math.max(0, Math.min(all().length - 1, i))]; pickModel({ id: c.id, providerID: c.providerID, ...(v ? { variant: v } : {}) }); };
+  let track!: HTMLDivElement;
+  const drag = (e: PointerEvent) => {
+    const r = track.getBoundingClientRect();
+    const go = (x: number) => set(Math.round(((x - r.left) / r.width) * (all().length - 1)));
+    go(e.clientX);
+    const mv = (ev: PointerEvent) => go(ev.clientX);
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  const modelName = () => { const c = cur(); return c ? cleanName(state.models.find((x) => x.id === c.id && x.providerID === c.providerID)?.name || c.id) : ''; };
+  const pct = () => (all().length > 1 ? (idx() / (all().length - 1)) * 100 : 0);
+  return (
+    <Show when={steps().length}>
+      <div class="picker effort">
+        <button class="chip effort-chip" onClick={() => setOpen(!open())} title="Thinking effort">
+          <span class="eff-bars">{[0, 1, 2, 3].map((i) => <i classList={{ on: pct() >= i * 33 - 1 && idx() > 0 }} />)}</span>{name(all()[idx()])}
+        </button>
+        <Show when={open()}>
+          <div class="eff-pop" data-lv={Math.round(pct() / 100 * 4)} style={{ '--t': String(pct() / 100) }} onKeyDown={(e) => { if (e.key === 'ArrowRight') set(idx() + 1); if (e.key === 'ArrowLeft') set(idx() - 1); if (e.key === 'Escape') setOpen(false); }} tabindex="0" ref={(el) => setTimeout(() => el.focus())} onFocusOut={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
+            <div class="eff-top">
+              <span class="eff-side"><Zap size={15} /></span>
+              <div class="eff-mid">
+                <b class="eff-name">{name(all()[idx()])}</b>
+                <button class="eff-model" onClick={() => { setOpen(false); dispatchEvent(new CustomEvent('oc:model')); }}>{modelName()}<ChevronRight size={13} /></button>
+              </div>
+              <button class="eff-side eff-reset" title="Reset to default" onClick={() => set(0)}><RotateCcw size={15} /></button>
+            </div>
+            <div class="eff-track" ref={track} onPointerDown={drag}>
+              <div class="eff-fill" style={{ width: `calc(${pct()}% * (100% - 34px) / 100% + 34px)` }} />
+              <For each={all()}>{(_, i) => <span class="eff-tick" classList={{ on: i() <= idx() }} style={{ left: `calc(17px + ${(i() / Math.max(1, all().length - 1))} * (100% - 34px))` }} />}</For>
+              <div class="eff-thumb" style={{ left: `calc(17px + ${pct() / 100} * (100% - 34px))` }} />
+            </div>
+          </div>
+        </Show>
+      </div>
+    </Show>
+  );
+}
+
 function ModelPicker() {
   const [open, setOpen] = createSignal(false);
   const cur = () => currentModel();
   const label = () => { const c = cur(); return c ? cleanName(state.models.find((m) => m.id === c.id && m.providerID === c.providerID)?.name || c.id) : 'Model'; };
   const items = createMemo((): Item[] => state.models.map((m) => ({
-    id: `${m.providerID}/${m.id}`, label: cleanName(m.name), group: provName(m.providerID),
+    id: `${m.providerID}/${m.id}`, label: cleanName(m.name), group: provName(m.providerID), lead: () => <ProvIcon p={m.providerID} m={m.id} />,
   })));
   let chipEl!: HTMLButtonElement;
   const [down, setDown] = createSignal(false);
@@ -29,7 +86,7 @@ function ModelPicker() {
   onCleanup(() => removeEventListener('oc:model', openIt));
   return (
     <div class="picker">
-      <button class="chip" ref={chipEl} onClick={() => (open() ? setOpen(false) : openIt())}>{label()}<Icon.down /></button>
+      <button class="chip model-chip" ref={chipEl} onClick={() => (open() ? setOpen(false) : openIt())}><Show when={cur()}>{(c) => <ProvIcon p={c().providerID} m={c().id} />}</Show>{label()}<Icon.down /></button>
       <Show when={open()}>
         <Picker class={(down() ? 'pk-down' : 'pk-up') + ' model-pk'} items={items()} value={cur() ? `${cur()!.providerID}/${cur()!.id}` : ''} recent="model" placeholder={`Search ${state.models.length} models`}
           empty={state.models.length ? 'No model matches' : 'Loading models…'}
@@ -39,10 +96,16 @@ function ModelPicker() {
   );
 }
 
+const PROV_IC: Record<string, string> = { freebuff: 'freebuff', opencode: 'opencode', qoder: 'qoder', openrouter: 'openrouter', anthropic: 'anthropic', openai: 'openai', google: 'google', gemini: 'google', deepseek: 'deepseek', unorouter: 'unorouter' };
+/** the provider's own site icon, or its initial on a tile */
+export function ProvIcon(props: { p: string; m?: string }) {
+  const key = () => PROV_IC[props.p.replace(/[-_]live$/, '').toLowerCase()];
+  return <Show when={key()} fallback={<span class="prov-ic fb">{provName(props.p)[0]}</span>}><img class="prov-ic" src={`/prov/${key()}.png`} alt="" /></Show>;
+}
 const PROV: Record<string, string> = { opencode: 'OpenCode', freebuff: 'Freebuff', qoder: 'Qoder', 'unorouter-live': 'UnoRouter', openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google' };
 const provName = (p: string) => PROV[p] || p.replace(/[-_]live$/, '').replace(/(^|[-_])(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase());
 // the provider is already the group: drop "(Freebuff)" and a trailing "Free" from names
-const cleanName = (n: string) => n.replace(/\s*\((?:freebuff|free)\)\s*$/i, '').replace(/\s+free$/i, '').trim() || n;
+export const cleanName = (n: string) => n.replace(/\s*\((?:freebuff|free)\)\s*$/i, '').replace(/\s+free$/i, '').trim() || n;
 
 export const PERM_MODES = [
   { id: 'manual', name: 'Ask first', note: 'Ask before every edit and command', color: '#a1a1aa' },
@@ -216,7 +279,7 @@ export function Composer() {
         <div class="slash" role="listbox">
           <For each={matches()}>{(c, i) => (
             <button role="option" aria-selected={i() === pick()} classList={{ on: i() === pick() }} onMouseEnter={() => setPick(i())} onMouseDown={(e) => { e.preventDefault(); fill(c); }}>
-              <code>/{c.n}{c.a ? ' ' + c.a : ''}</code><span>{c.d}</span>
+              <span class="sl-ic"><Dynamic component={cmdIcon(c.n)} size={15} /></span><b class="sl-n">{c.n[0].toUpperCase() + c.n.slice(1)}</b><span class="sl-d">{c.d}</span><Show when={c.a}><code class="sl-a">{c.a}</code></Show>
             </button>
           )}</For>
         </div>
@@ -245,6 +308,7 @@ export function Composer() {
           <Show when={prefs.team}><span class="chip team" title="Agent Team picks the model for each message">Team</span></Show>
           <ContextMeter />
           <ModelPicker />
+          <EffortSlider />
           <Show when={live()} fallback={
             <button class="send" disabled={!text().trim() && !files().length} aria-label="Send" onClick={go}><Icon.up /></button>
           }>

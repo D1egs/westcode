@@ -1,0 +1,31 @@
+// Built-in skills come installed. One you remove stays removed.
+import { invoke } from '@tauri-apps/api/core';
+import { SKILLS } from './catalog';
+
+export const removedSkills = (): string[] => { try { return JSON.parse(localStorage.getItem('oc:skills-removed') || '[]'); } catch { return []; } };
+export const setRemoved = (name: string, removed: boolean) => {
+  const r = new Set(removedSkills()); if (removed) r.add(name); else r.delete(name);
+  localStorage.setItem('oc:skills-removed', JSON.stringify([...r]));
+};
+
+(async () => {
+  const have = await invoke<string[]>('skill_list').catch(() => null);
+  if (!have) return;
+  const gone = removedSkills();
+  for (const s of SKILLS) if (!have.includes(s.name) && !gone.includes(s.name)) await invoke('skill_set', { name: s.name, body: s.body }).catch(() => {});
+})();
+
+/* ---------- free-assets: one skill listing every resource the user keeps on ---------- */
+import { RESOURCES } from './catalog';
+export const resOff = (): string[] => { try { return JSON.parse(localStorage.getItem('oc:res-off') || '[]'); } catch { return []; } };
+export function assetsSkill(off = resOff()) {
+  const on = RESOURCES.filter((r) => !off.includes(r.id));
+  const kinds = [...new Set(on.map((r) => r.kind))];
+  const body = kinds.map((k) => `## ${k}\n` + on.filter((r) => r.kind === k).map((r) => `- **${r.name}** (${r.license}) ${r.url}\n  ${r.note} How: ${r.how}`).join('\n')).join('\n\n');
+  return `---\nname: free-assets\ndescription: Free icons, 3D models, textures, images, fonts, audio, animations and UI kits, with licences and how to fetch each. Use whenever a task needs assets instead of drawing or inventing them.\n---\n\n# Free assets\nPrefer CC0/MIT. Keep a CREDITS.md with the source and licence of every asset you add. Download into the project (assets/ or public/), never hotlink in production.\n\n${body}\n`;
+}
+export const syncAssets = (off = resOff()) => {
+  localStorage.setItem('oc:res-off', JSON.stringify(off));
+  return invoke('skill_set', { name: 'free-assets', body: assetsSkill(off) });
+};
+syncAssets().catch(() => {});

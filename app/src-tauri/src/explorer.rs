@@ -100,3 +100,25 @@ pub fn open_path(path: String) -> Result<(), String> {
     }
     std::process::Command::new("explorer").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
+
+/// The current git branch of a folder (or a short commit when detached), read straight from .git.
+#[tauri::command]
+pub fn git_branch(dir: String) -> Option<String> {
+    let mut p = std::path::PathBuf::from(dir);
+    loop {
+        let git = p.join(".git");
+        let head = if git.is_dir() {
+            git.join("HEAD")
+        } else if git.is_file() {
+            // worktrees: ".git" is a file pointing at the real git dir
+            let s = std::fs::read_to_string(&git).ok()?;
+            std::path::PathBuf::from(s.trim().strip_prefix("gitdir:")?.trim()).join("HEAD")
+        } else {
+            if !p.pop() { return None; }
+            continue;
+        };
+        let s = std::fs::read_to_string(head).ok()?;
+        let s = s.trim();
+        return Some(match s.strip_prefix("ref: refs/heads/") { Some(b) => b.to_string(), None => s.chars().take(7).collect() });
+    }
+}

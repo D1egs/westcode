@@ -8,6 +8,7 @@ import { Composer } from './Composer';
 import { Icon } from './icons';
 import type { Tab } from './Settings';
 import { Sidebar } from './Sidebar';
+import { HomeTitle as HomeTitle2, HomeContext } from './Home';
 import { Search } from './Search';
 import { applyPrefs, loadThemes, prefs } from './prefs';
 import { loadPets } from './pets';
@@ -20,7 +21,7 @@ import { ArtifactPanel, autoOpen } from './Artifact';
 import { setActions } from './Search';
 import { panel, setPanel, togglePanel, cover, termOpen, toggleTerm, type LbItem } from './ui';
 import { textOf } from './extras';
-import { FolderTree, Globe as GlobeIc, SquareTerminal as TermIc, PanelRight } from 'lucide-solid';
+import { Bot as BotIc, ListChecks, FolderTree, Globe as GlobeIc, SquareTerminal as TermIc, PanelRight } from 'lucide-solid';
 import './ui-system.css';
 import './seasons.css';
 import { startGlass } from './glass';
@@ -35,14 +36,17 @@ const SEASON: Record<string, { title: string; icon: any }> = {
 };
 function HomeTitle() {
   const s = () => SEASON[prefs.theme];
-  return <h1><Show when={s()}>{(x) => <span class="season-mark"><Dynamic component={x().icon} size={26} /></span>}</Show>{s()?.title || 'What should we build?'}</h1>;
+  return <Show when={s()} fallback={<HomeTitle2 />}>{(x) => <h1><span class="season-mark"><Dynamic component={x().icon} size={26} /></span>{x().title}</h1>}</Show>;
 }
 
 // heavy pages and panels load on first use
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
+const Library = lazy(() => import('./Library').then((m) => ({ default: m.Library })));
 const Looks = lazy(() => import('./Looks').then((m) => ({ default: m.Looks })));
 const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })));
 const FilesPanel = lazy(() => import('./FilesPanel'));
+const SummaryPanel = lazy(() => import('./Summary'));
+const AgentsPanel = lazy(() => import('./Agents'));
 const BrowserPanel = lazy(() => import('./Browser'));
 const TerminalPanel = lazy(() => import('./Terminal'));
 const Launcher = lazy(() => import('./SidePane').then((m) => ({ default: m.Launcher })));
@@ -104,6 +108,8 @@ import './looks-page.css';
 import './refine.css';
 import './looks.css';
 import './swarm.css';
+import './codex.css';
+import './skillsBoot';
 
 const win = getCurrentWindow();
 
@@ -114,8 +120,10 @@ function TitleBar(props: { side: boolean; onSide: () => void }) {
       <Show when={!props.side}>
         <button class="tb-btn" aria-label="Show sidebar" title="Show sidebar (Ctrl+B)" onClick={props.onSide}><Icon.side /></button>
       </Show>
-      <span class="tb-title" data-tauri-drag-region>{title()}</span>
+      <span class="tb-title" data-tauri-drag-region>{title() || 'New chat'}</span>
       <div class="tb-tools">
+        <button class="tb-btn" classList={{ on: panel() === 'summary' }} aria-label="Summary" title="Summary" onClick={() => togglePanel('summary')}><ListChecks size={15} /></button>
+        <button class="tb-btn" classList={{ on: panel() === 'agents' }} aria-label="Subagents" title="Subagents" onClick={() => togglePanel('agents')}><BotIc size={15} /></button>
         <button class="tb-btn" classList={{ on: termOpen() }} aria-label="Terminal" title="Terminal (Ctrl+`)" onClick={toggleTerm}><TermIc size={15} /></button>
         <button class="tb-btn" classList={{ on: panel() === 'files' }} aria-label="Files" title="Files (Ctrl+Shift+E)" onClick={() => togglePanel('files')}><FolderTree size={15} /></button>
         <button class="tb-btn" classList={{ on: panel() === 'browser' }} aria-label="Browser" title="Browser (Ctrl+Shift+O)" onClick={() => togglePanel('browser')}><GlobeIc size={15} /></button>
@@ -151,7 +159,8 @@ function App() {
   const [settings, setSettings] = createSignal<Tab | null>(null);
   const [search, setSearch] = createSignal<string | null>(null);
   const [looks, setLooks] = createSignal<LooksTab | null>(null);
-  const page = () => !!looks();
+  const [lib, setLib] = createSignal(false);
+  const page = () => !!looks() || lib();
   const [reviewAt, setReviewAt] = createSignal<{ sid: string; file: string } | null>(null);
   const [toastMsg, setToastMsg] = createSignal('');
   const [keys, setKeys] = createSignal(false);
@@ -188,7 +197,8 @@ function App() {
     addEventListener('oc:review', (e) => setReviewAt((e as CustomEvent).detail));
     addEventListener('oc:toast', (e) => setToastMsg(String((e as CustomEvent).detail)));
     addEventListener('oc:turn-failed', (e) => { const d = (e as CustomEvent).detail; setTurnToast(d); setTimeout(() => setTurnToast((x) => (x === d ? null : x)), 12000); });
-    addEventListener('oc:looks', (e) => { setSettings(null); setLooks(((e as CustomEvent).detail as LooksTab) || 'themes'); });
+    addEventListener('oc:library', () => { setSettings(null); setLooks(null); setLib(true); });
+    addEventListener('oc:looks', (e) => { setSettings(null); setLib(false); setLooks(((e as CustomEvent).detail as LooksTab) || 'themes'); });
     addEventListener('oc:search', (e) => setSearch(String((e as CustomEvent).detail || '')));
     addEventListener('oc:lightbox', (e) => setLb((e as CustomEvent).detail));
     addEventListener('oc:browse', (e) => { const u = String((e as CustomEvent).detail); setPanel('browser'); import('./Browser').then((m) => m.browse(u)); });
@@ -243,13 +253,14 @@ function App() {
         <Sidebar onSettings={(t) => setSettings((t as Tab) || 'general')} onSearch={() => setSearch('')} onHide={toggle} />
       </Show>
       <div class="column-main">
-        <TitleBar side={side() && !page()} onSide={() => { if (page()) { setSettings(null); setLooks(null); } else toggle(); }} />
+        <TitleBar side={side() && !page()} onSide={() => { if (page()) { setSettings(null); setLooks(null); setLib(false); } else toggle(); }} />
         <div class="body">
           <Show when={settings()}>{(t) => <Safe name="Settings"><Covered /><Settings tab={t()} onClose={() => setSettings(null)} /></Safe>}</Show>
+          <Show when={lib()}><Safe name="Library"><Covered /><Library onClose={() => setLib(false)} /></Safe></Show>
           <Show when={looks()}>{(t) => <Safe name="Looks"><Covered /><Looks tab={t()} onClose={() => setLooks(null)} /></Safe>}</Show>
           <main class="main" ref={main} classList={{ behind: page() }} aria-hidden={page() ? 'true' : undefined}>
             <Safe name="the chat"><Show when={state.active} keyed fallback={
-              <div class="home"><HomeTitle /><Composer /></div>
+              <div class="home"><HomeTitle /><Composer /><HomeContext /></div>
             }>
               {(sid) => (<><Chat sid={sid} /><div class="dock"><Composer /></div></>)}
             </Show></Safe>
@@ -261,6 +272,8 @@ function App() {
           <Show when={!page() && panel() === 'browser'}><Safe name="Browser"><BrowserPanel /></Safe></Show>
           <Show when={!page() && panel() === 'launch'}><Safe name="Side pane"><Launcher /></Safe></Show>
           <Show when={!page() && panel() === 'side'}><Safe name="Side chat"><SideChat /></Safe></Show>
+          <Show when={!page() && panel() === 'summary'}><Safe name="Summary"><SummaryPanel /></Safe></Show>
+          <Show when={!page() && panel() === 'agents'}><Safe name="Subagents"><AgentsPanel /></Safe></Show>
           <Show when={!page() && panel() === 'tasks'}><Safe name="Background tasks"><Tasks /></Safe></Show>
           <Show when={reviewAt()} keyed>{(r) => <Safe name="Review"><Covered /><Review sid={r.sid} file={r.file} onClose={() => setReviewAt(null)} /></Safe>}</Show>
           <Show when={toastMsg()}><div class="toast" onClick={() => setToastMsg('')}>{toastMsg()}</div></Show>

@@ -12,7 +12,7 @@ export function Usage() {
   const [days, setDays] = createSignal<number>(7);
   const [s] = createResource(days, (d) => getStats(d ? (() => { const x = new Date(); x.setHours(0, 0, 0, 0); return x.getTime() - (d - 1) * 864e5; })() : undefined));
   const name = (m: { id: string; providerID?: string }) => state.models.find((x: any) => x.id === m.id && (!m.providerID || x.providerID === m.providerID))?.name || m.id;
-  const rows = () => [...(s()?.models || [])].map((m) => ({ ...m, total: tot(m.tokens) })).filter((m) => m.total > 0).sort((a, b) => b.total - a.total);
+  const rows = () => [...(s.latest?.models || [])].map((m) => ({ ...m, total: tot(m.tokens) })).filter((m) => m.total > 0).sort((a, b) => b.total - a.total);
   const all = () => rows().reduce((a, m) => a + m.total, 0) || 1;
   return (
     <>
@@ -31,7 +31,7 @@ export function Usage() {
       <div class="us-seg">
         <For each={PERIODS}>{([l, d]) => <button classList={{ on: days() === d }} onClick={() => setDays(d)}>{l}</button>}</For>
       </div>
-      <Show when={s()} fallback={<p class="s-note">{s.error ? 'Usage is not available.' : ''}</p>}>
+      <Show when={s.latest} fallback={<p class="s-note">{s.error ? 'Usage is not available.' : ''}</p>}>
         {(d) => (
           <>
             <div class="us-sum">
@@ -63,9 +63,9 @@ export function McpServers() {
   return (
     <>
       <h2 class="s-h3">MCP servers</h2>
-      <Show when={list()} fallback={<p class="s-note">{list.error ? 'Could not load MCP servers.' : 'Loading…'}</p>}>
-        <Show when={list()!.length} fallback={<p class="s-note">No MCP servers are set up.</p>}>
-          <For each={list()}>{(m) => {
+      <Show when={list.latest} fallback={<p class="s-note">{list.error ? 'Could not load MCP servers.' : 'Loading…'}</p>}>
+        <Show when={list.latest!.length} fallback={<p class="s-note">No MCP servers are set up.</p>}>
+          <For each={list.latest}>{(m) => {
             const on = () => m.status.status === 'connected';
             return (
               <div class="mcp-row">
@@ -77,6 +77,7 @@ export function McpServers() {
           }}</For>
         </Show>
       </Show>
+      <button class="lib-open" onClick={() => dispatchEvent(new CustomEvent('oc:library'))}><b>Open the Library</b><span>Add skills, MCP servers and Obsidian vaults in one click</span></button>
     </>
   );
 }

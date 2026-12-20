@@ -13,6 +13,8 @@ const MAX_W: u32 = 1280;
 // the last screenshot's scale: model coordinates are in screenshot pixels
 static SCALE: Mutex<(f64, i32, i32)> = Mutex::new((1.0, 0, 0));
 
+pub static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
 pub fn start() {
     std::thread::spawn(|| {
         let Ok(l) = TcpListener::bind(("127.0.0.1", PORT)) else { return };
@@ -21,19 +23,25 @@ pub fn start() {
 }
 
 fn handle(mut s: TcpStream) -> std::io::Result<()> {
+    // a silent client must not hold a thread forever
+    let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(15)));
     let mut r = BufReader::new(s.try_clone()?);
     let mut line = String::new();
     r.read_line(&mut line)?;
     let method = line.split_whitespace().next().unwrap_or("").to_string();
+    let _path = line.split_whitespace().nth(1).unwrap_or("").to_string();
     let mut len = 0usize;
+    let mut origin = String::new();
     loop {
         let mut h = String::new();
         if r.read_line(&mut h)? == 0 || h == "\r\n" { break; }
         let low = h.to_ascii_lowercase();
         if let Some(v) = low.strip_prefix("content-length:") { len = v.trim().parse().unwrap_or(0); }
         // only local pages without an Origin header (the backend) may call this
-        if low.starts_with("origin:") { return reply(&mut s, 403, "text/plain", b"forbidden"); }
+        if let Some(v) = h.strip_prefix("Origin:").or_else(|| h.strip_prefix("origin:")) { origin = v.trim().to_string(); }
     }
+    // only local callers without an Origin header (the backend, other AI apps) may use the MCP
+    if !origin.is_empty() { return reply(&mut s, 403, "text/plain", b"forbidden"); }
     if method != "POST" { return reply(&mut s, 405, "text/plain", b"POST only"); }
     let mut body = vec![0u8; len.min(4 << 20)];
     r.read_exact(&mut body)?;
@@ -93,6 +101,7 @@ fn call(name: &str, a: &Value) -> R {
             match name {
                 "move" => { let (x, y) = to_screen(a); e.move_mouse(x, y, Coordinate::Abs).map_err(err)?; Ok(text(format!("moved to {},{}", a["x"], a["y"]))) }
                 "click" => {
+                    if !a["x"].is_number() || !a["y"].is_number() { return Err((-32602, "click needs x and y from the latest screenshot".into())); }
                     let (x, y) = to_screen(a);
                     e.move_mouse(x, y, Coordinate::Abs).map_err(err)?;
                     let b = match a["button"].as_str() { Some("right") => Button::Right, Some("middle") => Button::Middle, _ => Button::Left };
@@ -144,10 +153,14 @@ fn combo(e: &mut Enigo, s: &str) -> Result<(), (i32, String)> {
         }
     };
     let (mods, last) = parts.split_at(parts.len().saturating_sub(1));
-    for m in mods { e.key(key(m), Direction::Press).map_err(err)?; }
-    if let Some(k) = last.first() { e.key(key(k), Direction::Click).map_err(err)?; }
-    for m in mods.iter().rev() { e.key(key(m), Direction::Release).map_err(err)?; }
-    Ok(())
+    if let Some(k) = last.first() { if k.chars().count() > 1 && matches!(key(k), Key::Unicode(_)) { return Err((-32602, format!("unknown key {k}"))); } }
+    let mut held = vec![];
+    let mut res = Ok(());
+    for m in mods { match e.key(key(m), Direction::Press) { Ok(_) => held.push(m), Err(x) => { res = Err(err(x)); break; } } }
+    if res.is_ok() { if let Some(k) = last.first() { res = e.key(key(k), Direction::Click).map_err(err); } }
+    // always let go of held modifiers, even after an error
+    for m in held.iter().rev() { let _ = e.key(key(m), Direction::Release); }
+    res
 }
 
 // Give every install browser use and computer use: add the two MCP servers to the
@@ -156,12 +169,17 @@ pub fn ensure_config() {
     let Ok(home) = std::env::var("USERPROFILE") else { return };
     let dir = std::path::Path::new(&home).join(".config").join("opencode");
     let p = dir.join("opencode.json");
-    let mut c: Value = std::fs::read_to_string(&p).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| json!({}));
+    let mut c: Value = match std::fs::read_to_string(&p) {
+        Ok(t) => match serde_json::from_str(t.trim_start_matches('\u{feff}')) { Ok(v) => v, Err(_) => return }, // unreadable: leave the user's file alone
+        Err(_) => json!({}),
+    };
     if !c.is_object() { return; }
     let m = c.as_object_mut().unwrap().entry("mcp").or_insert_with(|| json!({}));
     let Some(m) = m.as_object_mut() else { return };
     let mut changed = false;
     if !m.contains_key("westcode-computer") { m.insert("westcode-computer".into(), json!({ "type": "remote", "url": format!("http://127.0.0.1:{PORT}/mcp"), "enabled": true })); changed = true; }
+    if crate::webai::ensure_provider(&mut c) { changed = true; }
+    let m = c.as_object_mut().unwrap().get_mut("mcp").and_then(|m| m.as_object_mut()).unwrap();
     if !m.contains_key("playwright") { m.insert("playwright".into(), json!({ "type": "local", "command": ["cmd", "/c", "npx", "-y", "@playwright/mcp@latest"], "enabled": true })); changed = true; }
     if changed {
         let _ = std::fs::create_dir_all(&dir);

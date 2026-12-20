@@ -7,6 +7,7 @@ import { state, pickModel, open } from './store';
 import { prefs, setPref, pickTheme, themeList, WALLPAPERS } from './prefs';
 import { launch, ROLES, type Member } from './swarm';
 import { COMMANDS } from './commands';
+const NO_AGENT = new Set(['perm', 'team', 'account', 'remember', 'memory']);
 
 import { invoke } from '@tauri-apps/api/core';
 
@@ -60,11 +61,11 @@ ${proj ? `\nProject notes (follow any rules in them):\n${proj}\n` : ''}
 Besides your normal tools you can control the app itself by writing a fenced block with the language "westcode" holding one JSON object. The app runs it when your reply ends. Use it only when it helps; never explain the block, just write it.
 
 Actions:
-- {"action":"swarm","task":"...","agents":[{"role":"architect|builder|reviewer|researcher|tester|solo","model":"provider/id"}]}  Starts several agents on the task in parallel, each in its own chat; their results come back here combined. Use it for large or risky work, for comparing approaches, or when the user asks for a swarm. Pick roles and models yourself; the same model may appear several times. 2 to 6 agents.
+- {"action":"swarm","task":"...","agents":[{"name":"Nova","role":"architect|builder|reviewer|researcher|tester|solo","job":"what this member owns","model":"provider/id","count":1}]}  Give each member a short one-word name you choose (they message each other with @Name:) and a job. count repeats that member, numbered (up to 1000 agents in total; up to 100 run at once, the rest queue). Starts several agents on the task in parallel, each in its own chat; their results come back here combined. Use it for large or risky work, for comparing approaches, or when the user asks for a swarm. Pick roles and models yourself; the same model may appear several times. 2 to 6 agents.
 - {"action":"model","model":"provider/id"}  Switch this chat's model.
 - {"action":"theme","id":"..."}  Themes: ${themeList().map((t) => t.id).join(', ')}
 - {"action":"wallpaper","id":"..."}  Wallpapers: ${WALLPAPERS.map((w) => w.id).join(', ')}
-- {"action":"command","name":"...","arg":"..."}  Run an app command: ${COMMANDS.filter((c) => c.local && c.n !== 'swarm').map((c) => c.n).join(', ')}
+- {"action":"command","name":"...","arg":"..."}  Run an app command: ${COMMANDS.filter((c) => c.local && c.n !== 'swarm' && !NO_AGENT.has(c.n)).map((c) => c.n).join(', ')}
 - {"action":"artifact","title":"...","html":"<!doctype html>..."}  Show a self-contained HTML page (app, chart, game, mockup) in the artifact panel.
 - {"action":"todos","items":[{"text":"...","status":"pending|in_progress|completed"}]}  Show your task list. For any task with 3 or more steps, write it at the start, then write it again with updated statuses as you finish steps (exactly one in_progress). The app pins the newest list above the message box.
 - {"action":"remember","text":"..."}  Save a short, lasting fact about the user or their project to their memory (preferences, stack, names, decisions). Only things worth knowing in future chats; never secrets or passwords. Don't announce it.
@@ -109,15 +110,18 @@ export async function runActions(sid: string, m: api.RawMessage) {
     const a = acts[i];
     try {
       if (a.action === 'swarm') {
-        const members: Member[] = (Array.isArray(a.agents) ? a.agents : []).slice(0, 6).map((x: any) => ({
+        const members: Member[] = (Array.isArray(a.agents) ? a.agents : []).flatMap((x: any) => Array.from({ length: Math.max(1, Math.min(1000, Number(x.count) || 1)) }, () => ({
           role: ROLES.some((r) => r.id === x.role) ? x.role : 'solo', model: ref(x.model),
-        }));
+          name: String(x.name || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 24) || undefined,
+          job: x.job ? String(x.job).slice(0, 400) : undefined,
+        }))).slice(0, 1000);
         if (state.active !== sid) await open(sid);
         if (members.length) await launch(String(a.task || ''), members, true);
       } else if (a.action === 'model') { const r = ref(a.model); if (r) await pickModel(r); }
       else if (a.action === 'theme' && themeList().some((t) => t.id === a.id)) pickTheme(a.id);
       else if (a.action === 'wallpaper' && WALLPAPERS.some((w) => w.id === a.id)) setPref('wallpaper', a.id);
-      else if (a.action === 'command') COMMANDS.find((c) => c.n === a.name && c.local)?.local!(String(a.arg || ''));
+      // permission and safety settings stay the user's: the agent may not change them
+      else if (a.action === 'command' && !NO_AGENT.has(String(a.name))) COMMANDS.find((c) => c.n === a.name && c.local)?.local!(String(a.arg || ''));
       else if (a.action === 'remember' && a.text) await (window as any).OllieCodeAccount?.remember?.(String(a.text).slice(0, 400));
       else if (a.action === 'artifact') dispatchEvent(new CustomEvent('oc:artifact', { detail: { title: String(a.title || 'Artifact'), html: String(a.html || '') } }));
     } catch (e) { console.warn('app action failed', a, e); }

@@ -30,7 +30,8 @@ pub fn term_open(app: AppHandle, id: String, cwd: Option<String>, cols: u16, row
                 Ok(n) => {
                     carry.extend_from_slice(&buf[..n]);
                     // send only whole UTF-8 characters; keep a split one for the next read
-                    let cut = match std::str::from_utf8(&carry) { Ok(_) => carry.len(), Err(e) => e.valid_up_to() };
+                    // an invalid byte (not just a split character) is passed through lossily so output never stalls
+                    let cut = match std::str::from_utf8(&carry) { Ok(_) => carry.len(), Err(e) => match e.error_len() { Some(bad) => e.valid_up_to() + bad, None => e.valid_up_to() } };
                     if cut > 0 {
                         let s = String::from_utf8_lossy(&carry[..cut]).into_owned();
                         carry.drain(..cut);

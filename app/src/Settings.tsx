@@ -3,8 +3,9 @@ declare const __V: string;
 import { Avatar, choosePic, clearPic, myPic } from './Avatar';
 import { ask } from './dialog';
 import { Usage, McpServers } from './SettingsX';
+import { ConnectedApps } from './Apps';
 import { createEffect, createResource, createSignal, For, JSX, Show, lazy, on, Suspense } from 'solid-js';
-import { themeOf, setMode, pickTheme, prefs, setPref, resetPrefs, themeList, WALLPAPERS, UI_FONTS, READ_FONTS, type Prefs, type Theme } from './prefs';
+import { prefs, setPref, type Prefs } from './prefs';
 import { PERM_MODES, setPerm } from './Composer';
 import { freebuffStart, freebuffPoll, freebuffLogout } from './api';
 import { loadFreebuff } from './store';
@@ -58,31 +59,9 @@ function Segmented<T extends string | number>(props: { value: T; options: { id: 
   );
 }
 
-function ThemeCard(props: { t: Theme }) {
-  const c = props.t.c;
-  return (
-    <button class="theme" classList={{ on: prefs.theme === props.t.id }} onClick={() => pickTheme(props.t.id)}>
-      <div class="theme-p" style={{ background: c.bg }}>
-        <div class="tp-side" style={{ background: c.panel }}><i style={{ background: c.faint }} /><i style={{ background: c.faint }} /><i style={{ background: c.faint }} /></div>
-        <div class="tp-main">
-          <i class="tp-bub" style={{ background: c.raised }} />
-          <i style={{ background: c.dim }} /><i style={{ background: c.dim, width: '70%' }} />
-          <i class="tp-box" style={{ background: c.raised, 'border-color': c.line }}><b style={{ background: c.accent }} /></i>
-        </div>
-      </div>
-      <div class="theme-n"><span>{props.t.name}</span><Show when={prefs.theme === props.t.id}><Icon.check /></Show></div>
-    </button>
-  );
-}
-
 const WORK = ['Software engineering', 'Web development', 'Game development', 'Data science', 'Design', 'Product', 'Student', 'Research', 'Other'];
 
-function Field(props: { label: string; children: JSX.Element }) {
-  return <label class="field"><span>{props.label}</span>{props.children}</label>;
-}
-
 function Profile() {
-  const initial = () => (prefs.callMe || prefs.profileName || account.me?.username || 'Y').slice(0, 1).toUpperCase();
   return (
     <>
       <h2>Profile</h2>
@@ -188,31 +167,63 @@ function Agent() {
   );
 }
 
+const CI_TPL: [string, string][] = [
+  ['Concise', 'Answer briefly. No intros or recaps. Use bullet points for lists. Show code only when it changes.'],
+  ['Senior engineer', 'Act like a senior engineer. Read the code before changing it. Prefer small, focused diffs. Run the tests or the app to check your work, and say what you verified.'],
+  ['Roblox developer', 'I build Roblox games in Luau. Keep the server authoritative, validate every RemoteEvent, use the newest Roblox APIs, and test in Studio before saying it works.'],
+  ['Teacher', 'Explain like I am learning. Say why, not just what. Give one small example per idea and end with a short check question.'],
+  ['Game designer', 'Think about player fun first: core loop, feedback, juice, pacing. Suggest one bold idea per answer.'],
+];
 function Instructions() {
+  const [sel, setSel] = createSignal(ci.active);
   const [name, setName] = createSignal(ci.active);
   const [text, setText] = createSignal(ci.sets[ci.active] || '');
-  const [saved, setSaved] = createSignal(true);
-  const pick = (n: string) => { choose(n); setName(n); setText(ci.sets[n] || ''); setSaved(true); };
+  const [note, setNote] = createSignal('');
+  let timer: number | undefined;
   const names = () => Object.keys(ci.sets);
+  const load = (n: string) => { setSel(n); setName(n); setText(ci.sets[n] || ''); setNote(''); };
+  const save = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const old = sel(), nn = name().trim() || old;
+      saveSet(nn, text());
+      if (nn !== old) { removeSet(old); if (ci.active === old || !(old in ci.sets)) choose(nn); setSel(nn); }
+      setNote('Saved');
+    }, 400);
+  };
+  const add = (n0 = 'New set', body = '') => { let n = n0, i = 2; while (n in ci.sets) n = `${n0} ${i++}`; saveSet(n, body); load(n); };
   return (
     <>
       <h2>Custom instructions</h2>
       <div class="group">
-        <Row title="Use custom instructions" note="Applies from the next message in any chat"><button class="switch" role="switch" aria-checked={ci.on} onClick={() => setOn(!ci.on)}><i /></button></Row>
-        <Row title="Instruction set"><Select value={ci.active} options={names().map((n) => ({ id: n, name: n }))} onChange={pick} /></Row>
-        <div class="row col">
-          <div class="ci-head">
-            <input class="ci-name" value={name()} maxLength={60} placeholder="Name" onInput={(e) => { setName(e.currentTarget.value); setSaved(false); }} />
-            <span class="small muted">{text().length.toLocaleString()} / {MAX.toLocaleString()}</span>
+        <Row title="Use custom instructions" note="Added to every message, from the next one on"><button class="switch" role="switch" aria-checked={ci.on} onClick={() => setOn(!ci.on)}><i /></button></Row>
+      </div>
+      <div class="ci2" classList={{ off: !ci.on }} aria-disabled={!ci.on} inert={!ci.on ? true : undefined}>
+        <div class="ci2-list">
+          <For each={names()}>{(n) => (
+            <button class="ci2-set" classList={{ 'ci2-cur': sel() === n }} onClick={() => load(n)}>
+              <span class="ci2-dot" classList={{ on: ci.active === n }} title={ci.active === n ? 'In use' : 'Use this set'} onClick={(e) => { e.stopPropagation(); choose(n); }} />
+              <span class="ci2-t"><b>{n}</b><small>{(ci.sets[n] || 'Empty').slice(0, 70)}</small></span>
+            </button>
+          )}</For>
+          <button class="ci2-new" onClick={() => add()}>+ New set</button>
+        </div>
+        <div class="ci2-ed">
+          <div class="ci2-top">
+            <input class="ci2-name" value={name()} maxLength={60} placeholder="Set name" onInput={(e) => { setName(e.currentTarget.value); setNote('Saving…'); save(); }} />
+            <Show when={ci.active !== sel()} fallback={<span class="ci2-use on">In use</span>}><button class="ci2-use" onClick={() => choose(sel())}>Use this set</button></Show>
           </div>
-          <textarea class="ci-text" rows={14} maxLength={MAX} placeholder="For example: Answer in English. Prefer small, focused changes. Explain risky commands before running them."
-            value={text()} onInput={(e) => { setText(e.currentTarget.value); setSaved(false); }} />
-          <div class="ci-actions">
-            <button class="btn primary" disabled={saved()} onClick={() => { const old = ci.active; saveSet(name(), text()); if (name().trim() && name().trim() !== old) removeSet(old); setSaved(true); }}>{saved() ? 'Saved' : 'Save'}</button>
-            <button class="btn" onClick={() => { let n = 'New set', i = 2; while (n in ci.sets) n = `New set ${i++}`; saveSet(n, ''); pick(n); }}>New set</button>
-            <Show when={names().length > 1}><button class="btn" onClick={async () => { if (await ask(`Delete “${ci.active}”?`, { ok: 'Delete', danger: true })) { removeSet(ci.active); pick(ci.active); } }}>Delete set</button></Show>
+          <textarea class="ci2-text" maxLength={MAX} placeholder="Tell the agent how to work for you. For example: answer in English, prefer small focused changes, explain risky commands first."
+            value={text()} onInput={(e) => { setText(e.currentTarget.value); setNote('Saving…'); save(); }} />
+          <div class="ci2-foot">
+            <span>{note()}</span><span>{text().length.toLocaleString()} / {MAX.toLocaleString()}</span>
+            <Show when={names().length > 1}><button class="ci2-del" onClick={async () => { if (await ask(`Delete “${sel()}”?`, { ok: 'Delete', danger: true })) { removeSet(sel()); load(ci.active); } }}>Delete</button></Show>
           </div>
         </div>
+      </div>
+      <h3 class="ci2-h">Start from a template</h3>
+      <div class="ci2-tpl">
+        <For each={CI_TPL}>{([n, b]) => <button onClick={() => add(n, b)}><b>{n}</b><small>{b}</small></button>}</For>
       </div>
     </>
   );
@@ -242,26 +253,21 @@ function Accounts() {
   const reset = () => { const r = q()?.resetAt; return r ? new Date(r).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''; };
   return (
     <>
-      <h2>Freebuff</h2>
-      <div class="group">
-        <Row title={fb()?.connected ? 'Signed in' : 'Not signed in'} note={fb()?.connected ? (fb()?.email || '') : 'Sign in on freebuff.com to use the free models. The browser approves it; there is no key to paste.'}>
+      <ConnectedApps />
+      <h2>Accounts</h2>
+      <div class="group apps">
+        <div class="app-row">
+          <img class="app-ic" src="/prov/freebuff.png" alt="" />
+          <div class="app-t"><b>Freebuff</b><small>{fb()?.connected ? `Signed in${fb()?.email ? ' as ' + fb()!.email : ''}` : 'Sign in on freebuff.com to use the free models. No key to paste.'}</small>
+            <Show when={q() && fb()?.connected}>
+              <span class="app-meter"><span class="meter"><i style={{ width: `${Math.round(100 * (q()!.hoursRemaining ?? 0) / (q()!.hoursLimit || 1))}%` }} /></span><small>{q()!.hoursRemaining ?? '?'} of {q()!.hoursLimit ?? '?'} free hours left today{reset() ? ` · resets ${reset()}` : ''}</small></span>
+            </Show>
+            <Show when={busy()}><small class="app-busy">{busy()}</small></Show>
+          </div>
           <Show when={fb()?.connected} fallback={<button class="btn primary" onClick={signIn}>Sign in</button>}>
             <button class="btn" onClick={signOut}>Sign out</button>
           </Show>
-        </Row>
-        <Show when={q()}>
-          <Row title="Free hours left today" note={reset() ? `Resets at ${reset()}` : ''}>
-            <span class="meter"><i style={{ width: `${Math.round(100 * (q()!.hoursRemaining ?? 0) / (q()!.hoursLimit || 1))}%` }} /></span>
-            <span class="small muted">{q()!.hoursRemaining ?? '?'} / {q()!.hoursLimit ?? '?'} h</span>
-          </Row>
-          <Show when={q()!.freebucksLimit}>
-            <Row title="Freebucks left">
-              <span class="meter"><i style={{ width: `${Math.round(100 * (q()!.freebucksRemaining ?? 0) / (q()!.freebucksLimit || 1))}%` }} /></span>
-              <span class="small muted">{q()!.freebucksRemaining} / {q()!.freebucksLimit}</span>
-            </Row>
-          </Show>
-        </Show>
-        <Show when={busy()}><div class="row"><div class="row-n">{busy()}</div></div></Show>
+        </div>
       </div>
       <h2>WestCode account</h2>
       <div class="group">
@@ -300,8 +306,10 @@ function Keyboard() {
 }
 
 const PetsPage = lazy(() => import('./PetsPage'));
-const Pets = () => <Suspense fallback={null}><PetsPage /></Suspense>;
+const Pets = () => <><h2>Pets</h2><Suspense fallback={null}><PetsPage /></Suspense></>;
 
+const [appVer, setAppVer] = createSignal('');
+import('@tauri-apps/api/app').then((m) => m.getVersion()).then(setAppVer).catch(() => {});
 function About() {
   const [info, { refetch }] = createResource(async () => {
     const b = await connect();
@@ -312,15 +320,16 @@ function About() {
   return (
     <>
       <h2>About</h2>
+      <div class="ab-hero">
+        <img src="/logo.png" alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        <div><b>WestCode</b><span>Version {appVer() || '…'} · engine {info()?.version || '…'}</span></div>
+        <span class="ab-st" classList={{ ok: state.online }}><i />{state.online ? 'Engine running' : 'Engine offline'}</span>
+      </div>
       <div class="group">
-        <Row title="WestCode" note="Rust shell with the opencode engine"><span class="muted small">0.1.0</span></Row>
-        <Row title="Backend" note={info.error ? String(info.error) : info() ? `${info()!.url} · process ${info()!.pid}` : 'Checking…'}>
-          <span class="pill" classList={{ ok: !!info() && state.online }}>{state.online ? 'Connected' : 'Offline'}</span>
-        </Row>
-        <Row title="Engine version"><span class="muted small">{info()?.version || '—'}</span></Row>
+        <Row title="Backend" note={info.error ? String(info.error) : info() ? `Local engine · process ${info()!.pid}` : 'Checking…'}><span class="muted small">{info()?.url?.replace(/^https?:\/\//, '') || ''}</span></Row>
         <Row title="Diagnostics" note="Copies versions and connection state, never keys or chats">
           <button class="btn" onClick={() => {
-            navigator.clipboard.writeText(JSON.stringify({ app: '0.1.0', engine: info()?.version, online: state.online, theme: prefs.theme, models: state.models.length }, null, 2));
+            navigator.clipboard.writeText(JSON.stringify({ app: appVer(), engine: info()?.version, online: state.online, theme: prefs.theme, models: state.models.length }, null, 2));
             setCopied(true); setTimeout(() => setCopied(false), 1200); refetch();
           }}>{copied() ? 'Copied' : 'Copy'}</button>
         </Row>
@@ -351,6 +360,7 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
       </nav>
       <section class="s-body">
         <div class="s-inner">
+          <Suspense fallback={<div class="s-loading"><span /><span /><span /></div>}>
           <Show when={tab() === 'profile'}><Profile /></Show>
           <Show when={tab() === 'general'}><General /></Show>
           
@@ -363,6 +373,7 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
           <Show when={tab() === 'usage'}><Usage /></Show>
           <Show when={tab() === 'mcp'}><McpServers /></Show>
           <Show when={tab() === 'about'}><About /></Show>
+          </Suspense>
         </div>
       </section>
       </div>

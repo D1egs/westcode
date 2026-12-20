@@ -1,3 +1,5 @@
+import { ProjIcon, EditProject, metaOf, saveMeta, meta } from './ProjectMeta';
+import { Pin, PinOff, Settings2, X } from 'lucide-solid';
 import { isSide } from './SidePane';
 import { offline } from './account';
 // The sidebar, laid out like Claude's: a top row of icons, quick actions, chats
@@ -12,7 +14,9 @@ import { Icon } from './icons';
 import { account } from './account';
 import { prefs, setPref } from './prefs';
 import { exportChat } from './extras';
-import { swarmChildren } from './swarm';
+import { RoleIcon } from './RoleIcon';
+import { swarmChildren, swarmsOf, laneState, laneTitle, roleOf } from './swarm';
+import { SquarePen, Search as SearchIc, Palette, PawPrint, FolderOpen, FolderPlus, Settings as Gear, ChevronDown, LibraryBig } from 'lucide-solid';
 
 function ago(t: number) {
   const s = (Date.now() - t) / 1000;
@@ -33,18 +37,40 @@ export function Pop(props: { onClose: () => void; class?: string; children: any 
 }
 
 function Row(props: { s: Session }) {
+  const lanes = () => swarmsOf(props.s.id).flatMap((sw) => sw.lanes);
+  return (
+    <Show when={lanes().length} fallback={<ChatRow s={props.s} />}>
+      <div class="agroup" classList={{ 'ag-live': lanes().some((l) => laneState(l).status === 'working') }}>
+        <ChatRow s={props.s} group />
+        <For each={lanes()}>{(l) => {
+          const st = () => laneState(l);
+          return (
+            <div class="row-chat sub" classList={{ on: state.active === l.sid }} onClick={() => open(l.sid)} title={laneTitle(l.sid)}>
+              <RoleIcon role={l.role} color={roleOf(l.role).color} />
+              <span class="t">{l.name || roleOf(l.role).name}<small>{st().verb || laneTitle(l.sid)}</small></span>
+              <span class={'lane-st ' + st().status}>{st().status === 'working' ? <span class="spin" /> : st().status}</span>
+            </div>
+          );
+        }}</For>
+      </div>
+    </Show>
+  );
+}
+
+function ChatRow(props: { s: Session; group?: boolean }) {
   const [menu, setMenu] = createSignal(false);
   const [editing, setEditing] = createSignal(false);
   const live = () => !!state.live[props.s.id];
   const asks = () => (state.perms[props.s.id] || []).length > 0;
   return (
-    <div class="row-chat" classList={{ on: state.active === props.s.id, open: menu() }} onClick={() => !editing() && open(props.s.id)} title={titleOf(props.s)}>
+    <div class="row-chat" classList={{ on: state.active === props.s.id, open: menu(), grp: !!props.group }} onClick={() => !editing() && open(props.s.id)} title={titleOf(props.s)}>
       <Show when={editing()} fallback={<span class="t">{titleOf(props.s)}</span>}>
         <input class="rename" value={titleOf(props.s)} ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => { if (e.key === 'Enter') { rename(props.s.id, e.currentTarget.value); setEditing(false); } else if (e.key === 'Escape') setEditing(false); }}
           onBlur={(e) => { rename(props.s.id, e.currentTarget.value); setEditing(false); }} />
       </Show>
+      <span class="ago">{ago(props.s.time.updated)}</span>
       <Show when={asks()}><span class="flag" title="Waiting for your answer"><Icon.warn /></span></Show>
       <Show when={live() && !asks()}><span class="spin" title="Working" /></Show>
       <button class="dots" aria-label="Chat options" onClick={(e) => { e.stopPropagation(); setMenu(!menu()); }}><Icon.more /></button>
@@ -59,29 +85,38 @@ function Row(props: { s: Session }) {
   );
 }
 
+/** a stable colour per project, from its path */
+export const hueOf = (d: string) => { let h = 0; for (const c of d.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return String(h % 360); };
+
 const shut = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem('oc:shut') || '{}'); } catch { return {}; } };
 
 function Group(props: { dir: string; list: Session[] }) {
   const [closed, setClosed] = createSignal(!!shut()[props.dir]);
   const [menu, setMenu] = createSignal(false);
   const toggle = () => { const m = shut(); m[props.dir] = !closed(); localStorage.setItem('oc:shut', JSON.stringify(m)); setClosed(!closed()); };
-  const name = () => (props.dir ? baseName(props.dir) : 'No folder');
+  const name = () => metaOf(props.dir).name || (props.dir ? baseName(props.dir) : 'No folder');
+  const [edit, setEdit] = createSignal(false);
+  const pinned = () => !!metaOf(props.dir).pinned;
+  const removeProj = async () => { setEdit(false); setMenu(false); if (await ask(`Remove ${name()} from the sidebar?\n\nIts files and chats stay on disk.`, { ok: 'Remove', danger: true })) { forgetFolder(props.dir); saveMeta(props.dir, { ...metaOf(props.dir), hidden: true } as any); } };
   return (
     <div class="fgroup">
       <div class="group-h" classList={{ cur: state.project === props.dir }}>
         <button class="group-t" title={props.dir || 'Chats without a folder'} onClick={toggle}>
-          <span>{name()}</span><i classList={{ shut: closed() }}><Icon.down /></i>
+          <ProjIcon dir={props.dir} open={!closed()} /><span>{name()}</span>
         </button>
         <button class="dots" aria-label={`${name()} options`} onClick={() => setMenu(!menu())}><Icon.more /></button>
         <button class="dots" aria-label={`New chat in ${name()}`} title="New chat here" onClick={() => { setProject(props.dir); open(null); }}><Icon.plus /></button>
         <Show when={menu()}>
-          <Pop class="row-menu" onClose={() => setMenu(false)}>
-            <button class="menu-i" onClick={() => { setMenu(false); setProject(props.dir); open(null); }}><Icon.plus /><span>New chat here</span></button>
-            <Show when={props.dir}><button class="menu-i" onClick={() => { setMenu(false); invoke('reveal', { path: props.dir }); }}><Icon.folder /><span>Show in Explorer</span></button></Show>
-            <Show when={props.dir && !props.list.length}><button class="menu-i" onClick={() => { setMenu(false); forgetFolder(props.dir); }}><Icon.close /><span>Remove from list</span></button></Show>
+          <Pop class="row-menu pj-menu" onClose={() => setMenu(false)}>
+            <button class="menu-i" onClick={() => { setMenu(false); saveMeta(props.dir, { ...metaOf(props.dir), pinned: !pinned() }); }}><Show when={pinned()} fallback={<Pin size={15} />}><PinOff size={15} /></Show><span>{pinned() ? 'Unpin project' : 'Pin project'}</span></button>
+            <Show when={props.dir}><button class="menu-i" onClick={() => { setMenu(false); setEdit(true); }}><Settings2 size={15} /><span>Edit project</span></button></Show>
+            <button class="menu-i" onClick={() => { setMenu(false); setProject(props.dir); open(null); }}><SquarePen size={15} /><span>New chat here</span></button>
+            <Show when={props.dir}><button class="menu-i" onClick={() => { setMenu(false); invoke('reveal', { path: props.dir }); }}><FolderOpen size={15} /><span>Open in Explorer</span></button></Show>
+            <Show when={props.dir}><div class="menu-sep" /><button class="menu-i" onClick={removeProj}><X size={15} /><span>Remove project</span></button></Show>
           </Pop>
         </Show>
       </div>
+      <Show when={edit()}><EditProject dir={props.dir} fallbackName={baseName(props.dir)} onClose={() => setEdit(false)} onRemove={removeProj} /></Show>
       <Show when={!closed()}>
         <For each={props.list} fallback={<div class="empty">No chats yet</div>}>{(s) => <Row s={s} />}</For>
       </Show>
@@ -106,11 +141,13 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
       if (!by.has(key)) by.set(key, []);
       by.get(key)!.push(s);
     }
-    return [...by.entries()].sort((a, b) => (b[1][0]?.time.updated || 0) - (a[1][0]?.time.updated || 0));
+    return [...by.entries()].sort((a, b) => Number(!!meta[b[0]]?.pinned) - Number(!!meta[a[0]]?.pinned) || (b[1][0]?.time.updated || 0) - (a[1][0]?.time.updated || 0));
   });
+  const shown = createMemo(() => groups().filter(([d]) => !(meta[d] as any)?.hidden || d === state.project));
+  const recents = createMemo(() => groups().flatMap(([, l]) => l).sort((a, b) => b.time.updated - a.time.updated).slice(0, 40));
   const openFolder = async () => {
     const dir = await invoke<string | null>('pick_folder', { start: state.project || null });
-    if (dir) { setProject(dir); open(null); }
+    if (dir) { if ((meta[dir] as any)?.hidden) saveMeta(dir, { ...metaOf(dir), hidden: false } as any); setProject(dir); open(null); }
   };
   const mode = () => (agentNow() === 'chat' ? 'chat' : 'code');
   return (
@@ -126,33 +163,37 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
           <button role="radio" aria-checked={mode() === 'code'} title="Code: edit files and run commands" onClick={() => pickAgent('build')}><Icon.code /></button>
         </div>
       </div>
-      <nav class="quick">
-        <button onClick={() => open(null)} title="New chat (Ctrl+N)"><Icon.plus /><span>New</span></button>
-        <button onClick={props.onSearch} title="Search (Ctrl+K)"><Icon.search /><span>Search</span></button>
-        <button onClick={openFolder} title="Open a folder to work in"><Icon.stack /><span>Projects</span></button>
-        <button onClick={() => dispatchEvent(new CustomEvent('oc:looks', { detail: 'themes' }))} title="Themes and wallpapers (Ctrl+Shift+K)"><Icon.palette /><span>Looks</span></button>
-        <button onClick={() => props.onSettings('pets')}><Icon.paw /><span>Pets</span></button>
-        <button onClick={() => setMore(!more())}><Icon.more /><span>More</span></button>
+      <div class="brand-row">
+        <span class="brand">WestCode</span>
+        <button class="dots" title="Open a folder" aria-label="Open a folder" onClick={openFolder}><FolderPlus size={15} /></button>
+        <button class="dots" title="Search (Ctrl+K)" aria-label="Search" onClick={props.onSearch}><SearchIc size={15} /></button>
         <Show when={more()}>
-          <Pop class="more-menu" onClose={() => setMore(false)}>
-            <button class="menu-i" onClick={() => { setMore(false); props.onSettings('general'); }}><Icon.gear /><span>Settings</span><kbd>Ctrl ,</kbd></button>
-            <button class="menu-i" onClick={() => { setMore(false); props.onSettings('appearance'); }}><Icon.sliders /><span>Appearance settings</span></button>
+          <Pop class="more-menu brand-menu" onClose={() => setMore(false)}>
+            <button class="menu-i" onClick={() => { setMore(false); props.onSettings('general'); }}><Gear size={15} /><span>Settings</span><kbd>Ctrl ,</kbd></button>
+            <button class="menu-i" onClick={() => { setMore(false); dispatchEvent(new CustomEvent('oc:looks', { detail: 'themes' })); }}><Palette size={15} /><span>Looks</span><kbd>Ctrl Shift K</kbd></button>
+            <button class="menu-i" onClick={() => { setMore(false); props.onSettings('pets'); }}><PawPrint size={15} /><span>Pets</span></button>
             <button class="menu-i" onClick={() => setPref('showEmpty', !prefs.showEmpty)}><Icon.chat /><span>Show empty chats</span><Show when={prefs.showEmpty}><Icon.check /></Show></button>
-            <button class="menu-i" onClick={() => { setMore(false); props.onSettings('accounts'); }}><Icon.user /><span>Accounts</span></button>
             <button class="menu-i" onClick={() => { setMore(false); props.onSettings('keyboard'); }}><Icon.keyboard /><span>Keyboard shortcuts</span></button>
             <button class="menu-i" onClick={() => { setMore(false); props.onSettings('about'); }}><Icon.info /><span>About</span></button>
           </Pop>
         </Show>
+      </div>
+      <nav class="quick">
+        <button onClick={() => open(null)} title="New chat (Ctrl+N)"><SquarePen size={16} /><span>New chat</span></button>
+        <button onClick={() => dispatchEvent(new CustomEvent('oc:library'))} title="Skills, MCP servers and vaults"><LibraryBig size={16} /><span>Library</span></button>
       </nav>
       <div class="chats">
-        <For each={groups()}>{([dir, list]) => <Group dir={dir} list={list} />}</For>
+        <For each={shown().filter(([d]) => d)}>{([dir, list]) => <Group dir={dir} list={list.slice(0, 5)} />}</For>
+        <div class="sec-h"><span>Recents</span></div>
+        <For each={recents()} fallback={<div class="empty">No chats yet</div>}>{(s) => <Row s={s} />}</For>
       </div>
       <div class="me-row">
         <button class="me" onClick={() => setMe(!me())}>
-          <Avatar src={account.me?.avatar_url} size={32} />
+          <Avatar src={account.me?.avatar_url} size={22} />
           <span class="me-name">{prefs.callMe || prefs.profileName || account.me?.username || 'You'}</span>
-          <Icon.down />
+          <ChevronDown size={14} class="me-chev" />
         </button>
+        <button class="me-av" onClick={() => props.onSettings('general')} title="Settings (Ctrl+,)" aria-label="Settings"><Gear size={16} /></button>
         <Show when={me()}>
           <Pop class="me-menu" onClose={() => setMe(false)}>
             <div class="me-head">

@@ -132,7 +132,7 @@
   let shown = DESK || store('on') !== '0';
 
   /* ------------------------------------------------------------- state */
-  let x = +(store('x') || 220), y = 0, vy = 0, dir = 1;
+  let x = +(store('x') || 220), rest = Math.max(0, +(store('y') || 0)), y = rest, vy = 0, dir = 1;
   let st = 'idle', until = 0, f = 0, agent = null, agentUntil = 0;
   let mouse = { x: 0, y: 0 }, drag = null, parts = [], lastMove = Date.now();
 
@@ -142,7 +142,7 @@
   const TRICKS = ['hop', 'spin', 'zoomies', 'music', 'wiggle', 'yawn', 'peek'];
   function trick(m) {
     m = m || TRICKS[(Math.random() * TRICKS.length) | 0];
-    if (m === 'hop') { y = Math.max(y, 0.1); vy = 9; }
+    if (m === 'hop') { y = Math.max(y, rest + 0.1); vy = 9; }
     if (m === 'zoomies') dir = Math.random() < 0.5 ? -1 : 1;
     set(m, { hop: 1400, spin: 1600, zoomies: 2600, music: 4000, wiggle: 1500, yawn: 1800, peek: 2500, chase: 3500, dizzy: 2200 }[m] || 2000);
   }
@@ -542,7 +542,7 @@
         if (Math.abs(tx - x) > 6) x = Math.max(minX(), Math.min(max, x + dir * 2.6)); else set('happy', 1200);
       }
       if (st === 'spin' && f % 3 === 0) dir = -dir;
-      if (y > 0) { vy -= 1.6; y = Math.max(0, y + vy); if (y === 0) { vy = 0; if (st === 'hop') set('happy', 900); else set('shock', 500); } }
+      if (y > rest) { vy -= 1.6; y = Math.max(rest, y + vy); if (y === rest) { vy = 0; if (st === 'hop') set('happy', 900); else set('shock', 500); } }
     }
     if (swing) { drawSwing(); paintSay(); return; }
     render();
@@ -598,7 +598,7 @@
   function stopSwing() {
     if (!swing) return;
     swing = null; sw.remove(); cv.style.visibility = ''; imw.style.visibility = '';
-    y = 1; vy = 8; set('hop', 1400);
+    y = rest + 1; vy = 8; set('hop', 1400);
   }
   function line(x0, y0, x1, y1, c) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; sx.fillStyle = c;
@@ -662,6 +662,8 @@
     const moved = drag.moved, shook = drag.n > 60; drag = null; lastMove = Date.now();
     if (DESK && !swing) bridge?.send('grab', false);
     store('x', Math.round(x));
+    // it stays where you put it
+    if (moved) { rest = Math.max(0, Math.min(innerHeight - G * SCALE - 8, y)); y = rest; store('y', Math.round(rest)); }
     if (moved) { vy = 0; if (shook) trick('dizzy'); else if (!y) set('shock', 500); }
     else set('happy', 1800);
   });

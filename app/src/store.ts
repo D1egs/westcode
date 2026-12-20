@@ -378,6 +378,17 @@ export async function send(text: string, files: string[] = [], opts: SendOpts = 
       teamModel = seat ? parseModel(prefs.seats[seat]) : null;
       if (seat) setTeamNote(`${{ hard: 'Architect', ask: 'Explainer', fix: 'Fixer' }[seat]} · ${teamModel ? (s.models.find((m) => m.id === teamModel!.id && m.providerID === teamModel!.providerID)?.name || teamModel.id) : 'current model'}`);
     }
+    // quick mode: with no effort picked, short simple messages think less so they come back fast
+    if (!teamModel) {
+      const base = (s.active && s.sessions.find((x) => x.id === s.active)?.model) || s.draftModel;
+      const userPicked = !!s.draftModel?.variant;
+      const info = base && s.models.find((m) => m.id === base.id && m.providerID === base.providerID);
+      if (base && info?.variants?.some((v) => v.id === 'low') && !userPicked) {
+        const simple = shown.length < 220 && !/\n|```|\b(build|implement|create|refactor|fix|debug|write|make|add)\b/i.test(shown);
+        const want = simple ? 'low' : undefined;
+        if (base.variant !== want) teamModel = { id: base.id, providerID: base.providerID, ...(want ? { variant: want } : {}) };
+      }
+    }
     let sid = s.active;
     let first = false;
     if (!sid) {
