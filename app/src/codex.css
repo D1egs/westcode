@@ -594,3 +594,10 @@ button.sa-row:hover { background: var(--hover); }
 .home-ctx .hc, .home-ctx button.hc { height: 26px; padding: 0 8px; font-size: 12.5px; border-radius: 7px; background: none !important; background-image: none !important; box-shadow: none !important; color: color-mix(in srgb, var(--text, #fff) 55%, transparent); }
 .home-ctx button.hc:hover { background: color-mix(in srgb, var(--text, #fff) 7%, transparent) !important; color: var(--text, #fff); }
 .home-ctx .hc svg { width: 14px; height: 14px; color: inherit !important; opacity: .8; }
+
+/* one agent turn reads as one block */
+.turn.mid { margin-bottom: 0 !important; }
+.turn.mid + .turn { margin-top: 0 !important; }
+.turn > .md.reply + .steps { margin-top: 0 !important; }
+.column > .turn.mid { margin-bottom: -16px !important; }
+.turn.mid .steps, .turn.mid + .turn > .steps:first-child { margin-top: 2px !important; margin-bottom: 2px !important; }

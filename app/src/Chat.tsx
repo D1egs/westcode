@@ -241,18 +241,27 @@ function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?:
   const groups = createMemo(() => {
     const out: { kind: 'text' | 'todos' | 'steps'; items: Block[] }[] = [];
     for (const b of blocks()) {
+      if (b.kind === 'thought' && !String((b as any).text || '').trim()) continue;
       const k = b.kind === 'tool' || b.kind === 'thought' ? 'steps' : (b.kind as 'text' | 'todos');
       const last = out[out.length - 1];
       if (k === 'steps' && last?.kind === 'steps') last.items.push(b); else out.push({ kind: k, items: [b] });
     }
     return out;
   });
+  // one agent turn is many messages: show the model name on the first and the actions on the last only
+  const near = (dir: 1 | -1) => {
+    const ms = (props.sid && state.msgs[props.sid]) || []; const k = ms.findIndex((x: any) => x.id === props.m.id);
+    for (let j = k + dir; j >= 0 && j < ms.length; j += dir) { const t = (ms[j] as any).type; if (t === 'assistant' || t === 'user') return t; }
+    return '';
+  };
+  const head = () => near(-1) !== 'assistant';
+  const tail = () => near(1) !== 'assistant';
   const aborted = () => /abort|interrupt/i.test(String(props.m.error?.name || '') + (props.m.error?.message || ''));
   const empty = () => !props.live && !blocks().length && (!props.m.error || aborted());
   return (
     <Show when={!empty() || (props.last && !aborted())} fallback={null}>
-    <div class="turn" classList={{ streaming: props.live }}>
-      <Show when={props.m.model}>{(md) => (
+    <div class="turn" classList={{ streaming: props.live, mid: !tail() }}>
+      <Show when={head() && props.m.model}>{(md) => (
         <div class="turn-who"><ProvIcon p={md().providerID} m={md().id} /><span>{cleanName(state.models.find((x) => x.id === md().id && x.providerID === md().providerID)?.name || md().id)}</span></div>
       )}</Show>
       <Show when={empty()}><div class="err quiet">No response from the model.</div></Show>
@@ -272,7 +281,7 @@ function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?:
         <div class="err">{props.m.error?.message || props.m.error?.name || 'The model returned an error.'}</div>
       </Show>
       <Show when={!props.live && props.sid && props.last}><Changes sid={props.sid!} m={props.m} before={props.before} /></Show>
-      <Show when={!props.live}>
+      <Show when={!props.live && tail()}>
         <div class="msg-acts">
           <CopyBtn text={() => textOf(props.m)} />
           <span class="msg-time">{clock(props.m.time?.created)}</span>
