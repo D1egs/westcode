@@ -5,7 +5,6 @@ Var WcOnline
 
 !macro NSIS_HOOK_PREFINISHPAGE
   Page custom WcModePage WcModeLeave
-!macroend
 
 Function WcModePage
   ${If} $PassiveMode = 1
@@ -40,3 +39,4 @@ Function WcModeLeave
   ${EndIf}
   FileClose $1
 FunctionEnd
+!macroend
