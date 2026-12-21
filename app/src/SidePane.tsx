@@ -10,8 +10,8 @@ import { Chat } from './Chat';
 const openChanges = () => { if (state.active) dispatchEvent(new CustomEvent('oc:review', { detail: { sid: state.active } })); };
 export const ITEMS = [
   { k: 'changes', label: 'Changes', key: 'Ctrl+Shift+D', icon: FileDiff, run: openChanges },
-  { k: 'browser', label: 'Browser', key: 'Ctrl+Shift+B', icon: Globe, run: () => setPanel('browser') },
-  { k: 'files', label: 'Files', key: 'Ctrl+Shift+F', icon: Folder, run: () => setPanel('files') },
+  { k: 'browser', label: 'Browser', key: 'Ctrl+Shift+O', icon: Globe, run: () => setPanel('browser') },
+  { k: 'files', label: 'Files', key: 'Ctrl+Shift+E', icon: Folder, run: () => setPanel('files') },
   { k: 'terminal', label: 'Terminal', key: 'Ctrl+`', icon: SquareTerminal, run: () => { if (!termOpen()) toggleTerm(); setPanel(null); } },
   { k: 'side', label: 'Side chat', key: 'Ctrl+;', icon: MessageSquareText, run: () => setPanel('side') },
   { k: 'tasks', label: 'Background tasks', key: '', icon: Layers, run: () => setPanel('tasks') },
@@ -72,20 +72,4 @@ export function SideChat() {
     </aside>
   );
 }
-
-// every chat with a turn running right now
-export function Tasks() {
-  const running = () => state.sessions.filter((x) => state.live[x.id]);
-  return (
-    <aside class="side-panel sp">
-      <div class="sp-h"><b>Background tasks</b><span style={{ flex: 1 }} /><button class="tb-btn" title="Close" onClick={() => setPanel(null)}><X size={15} /></button></div>
-      <div class="sp-list">
-        <For each={running()} fallback={<p class="sp-empty">Nothing is running.</p>}>{(s) => (
-          <button class="sp-task" onClick={() => open(s.id)}>
-            <Loader size={14} class="spin" /><span class="t">{s.title || 'Chat'}</span><small>{state.live[s.id]?.verb}</small>
-          </button>
-        )}</For>
-      </div>
-    </aside>
-  );
-}
+export { WorkPanel as Tasks } from './HarnessUI';

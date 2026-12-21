@@ -3,7 +3,7 @@
 // and are only added after the user confirms the exact command. Nothing from a repository runs on its own.
 import { createMemo, createSignal, For, onMount, Show, type Accessor } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
-import { RefreshCw, ExternalLink, Download, ShieldCheck, ListPlus, Link2 } from 'lucide-solid';
+import { RefreshCw, ExternalLink, Download, ShieldCheck, ListPlus, Link2, Globe, Plug, NotebookTabs, List, FolderGit2 } from 'lucide-solid';
 import { toast } from './ui';
 import { ask } from './dialog';
 
@@ -84,7 +84,7 @@ export default function Discover(p: { q: Accessor<string>; onMcp: () => void; on
 
   return (
     <>
-      <p class="lib-lead">WestCode indexes {Object.keys(idx().sources).length || 'curated'} awesome lists into one de-duplicated catalog that you and every agent can search. Only lists that changed upstream are downloaded again.</p>
+      <p class="lib-lead">WestCode indexes {(() => { const n = Object.keys(idx().sources).length; return n ? `${n} awesome ${n === 1 ? 'list' : 'lists'}` : 'curated awesome lists'; })()} into one de-duplicated catalog that you and every agent can search. Only lists that changed upstream are downloaded again.</p>
       <div class="lib-chips">
         <For each={KINDS}>{([k, n]) => <button classList={{ 'lib-chip-on': kind() === k }} onClick={() => { setKind(k); setLimit(120); }}>{n} {counts()[k] || 0}</button>}</For>
         <button class="lib-ext" disabled={!!busy()} onClick={sync} title="Index or refresh the lists"><RefreshCw size={13} />{busy() === 'sync' ? 'Indexing…' : idx().entries.length ? 'Check for updates' : 'Index lists'}</button>
@@ -93,8 +93,8 @@ export default function Discover(p: { q: Accessor<string>; onMcp: () => void; on
       <div class="lib-grid">
         <For each={list().slice(0, limit())}>{(e) => (
           <div class="lib-card" classList={{ 'dsc-dead': dead()[e.url] === false }}>
-            <div class="lib-ic"><img src={`https://icons.duckduckgo.com/ip3/${(() => { try { return new URL(e.url).hostname; } catch { return 'github.com'; } })()}.ico`} alt="" loading="lazy" /></div>
-            <div class="lib-t"><b>{e.name}<em>{e.category.slice(0, 28)}</em></b><small>{e.desc || e.url}</small><small class="dsc-src">from {e.seed}{e.also?.length ? ` +${e.also.length}` : ''}{dead()[e.url] === false ? ' · link broken' : ''}</small></div>
+            <div class="lib-ic">{e.kind === 'mcp' ? <Plug size={17} /> : e.kind === 'vault' ? <NotebookTabs size={17} /> : e.kind === 'list' ? <List size={17} /> : /github\.com/i.test(e.url) ? <FolderGit2 size={17} /> : <Globe size={17} />}</div>
+            <div class="lib-t"><b><span class="dsc-name">{e.name}</span><Show when={e.category}><em title={e.category}>{e.category}</em></Show></b><small>{e.desc || e.url}</small><small class="dsc-src">from {e.seed}{e.also?.length ? ` +${e.also.length}` : ''}{dead()[e.url] === false ? ' · link broken' : ''}</small></div>
             <div class="lib-act"><div class="lib-acts">
               <button class="lib-ext" title={e.url} onClick={() => invoke('open_external', { url: e.url })}><ExternalLink size={13} /></button>
               <Show when={e.kind === 'vault' && e.repo}><button class="lib-tg" disabled={busy() === e.url} onClick={() => importVault(e)}><Download size={13} />Import</button></Show>

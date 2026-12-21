@@ -17,7 +17,10 @@ pub fn make_dir() -> String {
 pub struct Made { kind: String, name: String, text: Option<String>, b64: Option<String>, mime: Option<String> }
 
 #[tauri::command]
-pub fn make_take() -> Vec<Made> {
+pub async fn make_take() -> Vec<Made> {
+    tauri::async_runtime::spawn_blocking(move || make_take_sync()).await.unwrap_or_default()
+}
+fn make_take_sync() -> Vec<Made> {
     let r = root();
     let mut out = Vec::new();
     for kind in ["pets", "themes", "wallpapers"] {

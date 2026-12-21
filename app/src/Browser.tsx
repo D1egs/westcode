@@ -57,18 +57,20 @@ export default function BrowserPanel() {
   };
   createEffect(() => { cur(); covered(); tabs.length; queueMicrotask(sync); });
   const ro = new ResizeObserver(() => sync());
+  const unlisten: (() => void)[] = []; let gone = false;
+  const keep = (u: () => void) => { if (gone) u(); else unlisten.push(u); };
+  onCleanup(() => { gone = true; unlisten.forEach((u) => u()); });
   onMount(async () => {
     ro.observe(host); addEventListener('resize', sync);
     if (!tabs.length) browse('https://duckduckgo.com/');
-    const a = await listen<{ id: string; url: string; loading: boolean }>('browser:page', (e) => {
+    keep(await listen<{ id: string; url: string; loading: boolean }>('browser:page', (e) => {
       const { id, url, loading } = e.payload;
       setTabs((t) => t.id === id, produce((t) => {
         t.loading = loading;
         if (url && url !== t.url) { if (t.hist[t.at] !== url) { t.hist = [...t.hist.slice(0, t.at + 1), url]; t.at = t.hist.length - 1; } t.url = url; }
       }));
-    });
-    const b = await listen<{ id: string; title: string }>('browser:title', (e) => setTabs((t) => t.id === e.payload.id, 'title', e.payload.title || 'Page'));
-    onCleanup(() => { a(); b(); });
+    }));
+    keep(await listen<{ id: string; title: string }>('browser:title', (e) => setTabs((t) => t.id === e.payload.id, 'title', e.payload.title || 'Page')));
   });
   // the panel closing hides every webview (they keep their pages)
   onCleanup(() => { ro.disconnect(); removeEventListener('resize', sync); for (const t of tabs) if (t.made) invoke('browser_show', { id: t.id, visible: false }).catch(() => {}); });

@@ -65,7 +65,7 @@ const VERBS: Record<string, string> = {
   read: 'Read', read_files: 'Read', read_file: 'Read', view: 'Read',
   grep: 'Search', glob: 'Search', code_search: 'Search', find_files: 'Search', list: 'List', list_directory: 'List',
   webfetch: 'Fetch', web_fetch: 'Fetch', websearch: 'Web Search', web_search: 'Web Search',
-  task: 'Agent', spawn_agents: 'Agent', todowrite: 'Update Todos', write_todos: 'Update Todos', skill: 'Skill',
+  question: 'Asked you', task: 'Agent', spawn_agents: 'Agent', todowrite: 'Update Todos', write_todos: 'Update Todos', skill: 'Skill',
 };
 
 export const verbOf = (name: string) =>
@@ -168,6 +168,14 @@ export function blocksOf(parts: RawPart[], live: boolean, base: string): Block[]
   try { return blocksOfUnsafe(parts, live, base); }
   catch (e) { console.warn('could not read message', base, e); return (parts || []).filter((p: any) => p.type === 'text' && p.text).map((p: any) => ({ kind: 'text', text: p.text })); }
 }
+/** The engine joins the text a model writes before and after a tool call into one part with no gap
+ *  ("…at it.Done — it works"). Start a new paragraph where a sentence ends and the next one begins with
+ *  no space; code fences, inline code and links are left as they are. */
+export function mendJoins(text: string): string {
+  return text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`|\[[^\]\n]*\]\([^)\n]*\)|https?:\/\/\S+)/g)
+    .map((seg, i) => (i % 2 ? seg : seg.replace(/([a-z0-9)][.!?])(?=[A-Z][a-z]{2,}\b)/g, '$1\n\n')))
+    .join('');
+}
 function blocksOfUnsafe(parts: RawPart[], live: boolean, base: string): Block[] {
   const out: Block[] = [];
   parts.forEach((p, i) => {
@@ -175,7 +183,7 @@ function blocksOfUnsafe(parts: RawPart[], live: boolean, base: string): Block[] 
       if (!p.text) return;
       // a ```westcode {"action":"todos"} block becomes a task list in place
       let k = 0;
-      const text = p.text.replace(/```westcode\s*\n([\s\S]*?)```/g, (m, body) => {
+      const text = mendJoins(p.text).replace(/```westcode\s*\n([\s\S]*?)```/g, (m, body) => {
         try { const a = JSON.parse(body); const t = a?.action === 'todos' ? todosOf(a) : null; if (t) { out.push({ kind: 'text', text: '' }); out.push({ kind: 'todos', key: `${base}:w${i}:${k++}`, items: t }); return '\u0000'; } } catch { /* streaming */ }
         return m;
       });

@@ -50,7 +50,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         let mut passing = true;
         let mut last = (f64::NAN, f64::NAN);
         while watching.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(33));
+            std::thread::sleep(Duration::from_millis(50));
             let Some(win) = app2.get_webview_window("pet") else { break };
             let Ok(c) = app2.cursor_position() else { continue };
             let (cx, cy) = ((c.x - wa.position.x as f64) / scale, (c.y - wa.position.y as f64) / scale);

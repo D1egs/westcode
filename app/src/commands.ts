@@ -3,6 +3,7 @@
 // wrap your words in a fuller prompt and pick the Agent Team seat that fits.
 import { open, pickAgent, state, rename, titleOf, type SendOpts } from './store';
 import { compact, forkAt } from './agentx';
+import { setPanel } from './ui';
 import { MAKE_PET, MAKE_THEME, MAKE_WALL, watchMake } from './make';
 import { prefs, setPref, pickTheme, themeList, WALLPAPERS } from './prefs';
 
@@ -59,8 +60,10 @@ Task: ${t}` },
   { n: 'wallpaper', a: '[name]', d: 'Switch wallpaper, e.g. /wallpaper stars', local: (a) => { if (!a) return void ui('oc:looks', 'wallpapers'); const w = find(WALLPAPERS, a); if (!w) return 'Try: ' + WALLPAPERS.map((x) => x.id).join(', '); setPref('wallpaper', w.id); return w.name; } },
   { n: 'settings', d: 'Open Settings', local: () => ui('oc:settings', 'general') },
   { n: 'account', d: 'Your profile, friends and memory', local: () => { (window as any).OllieCodeAccount?.open(); } },
-  { n: 'memory', d: 'See and edit what WestCode remembers about you', local: () => { (window as any).OllieCodeAccount?.open('memory'); } },
-  { n: 'remember', a: '<fact>', d: 'Save something to your memory, e.g. /remember I use pnpm', local: (a) => { if (!a) return 'Try: /remember I prefer TypeScript'; const A = (window as any).OllieCodeAccount; if (!A?.remember) return 'Sign in to use memory'; A.remember(a); return 'Saved to memory'; } },
+  { n: 'memory', d: 'See and edit what the agent remembers', local: () => { dispatchEvent(new CustomEvent('oc:settings', { detail: 'memory' })); } },
+  { n: 'remember', a: '<fact>', d: 'Remember something in every project, e.g. /remember I use pnpm', local: (a) => { if (!a) return 'Try: /remember I prefer TypeScript'; import('./harness').then((h) => dispatchEvent(new CustomEvent('oc:note', { detail: h.learn(a) ? 'Remembered' : 'Already remembered' }))); } },
+  { n: 'design', d: 'Design pages, screens and slides on a canvas', local: () => { open(null); import('./design').then((d) => d.setDesigning(true)); } },
+  { n: 'work', d: 'Background steps and schedules', local: () => { setPanel('tasks'); } },
   { n: 'pet', a: '[name|pet|think]', d: 'Show the pet, switch pets, or play', local: (a) => { const P_ = pet(); if (!P_) return 'Pets are still loading'; if (!a) { P_.toggle(true); return; } const act = a.toLowerCase(); if (['happy', 'pet', 'sad', 'think'].includes(act)) { P_.set(act === 'pet' ? 'happy' : act as any, 3000); return; } const f = P_.list().find((p: any) => p.id === act || p.name.toLowerCase() === act); if (!f) return 'Try: ' + P_.list().map((p: any) => p.name).join(', '); P_.choose(f.id); return f.name; } },
   { n: 'pets', d: 'Choose a pet', local: () => ui('oc:settings', 'pets') },
   { n: 'createpet', d: 'Add your own pet from an image', local: () => ui('oc:settings', 'pets') },

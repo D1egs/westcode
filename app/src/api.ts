@@ -22,6 +22,9 @@ export type Model = {
   enabled?: boolean;
   status?: string;
   variants?: { id: string }[];
+  limit?: { context: number; input?: number; output: number };
+  cost?: { input: number; output: number }[];
+  capabilities?: { tools?: boolean; input?: string[] };
 };
 
 export type ToolState = { status: 'streaming' | 'running' | 'completed' | 'error'; input?: unknown; content?: unknown[]; metadata?: Record<string, unknown>; error?: unknown };
@@ -42,6 +45,8 @@ export type RawMessage = {
   error?: { message?: string; name?: string } & Record<string, unknown>;
   outcome?: string;
   finish?: string;
+  cost?: number;
+  tokens?: { input: number; output: number; reasoning?: number; cache?: { read: number; write: number } };
 };
 
 let backend: Promise<Backend> | null = null;
@@ -121,7 +126,7 @@ export const setModel = (sid: string, model: ModelRef) => post<unknown>(`/api/se
 
 export async function listModels(): Promise<Model[]> {
   const r = await api<{ data: Model[] }>('/api/model');
-  return (r.data || []).filter((m) => m.enabled !== false).map(({ id, providerID, name, enabled, status, variants }) => ({ id, providerID, name, enabled, status, variants }));
+  return (r.data || []).filter((m) => m.enabled !== false).map(({ id, providerID, name, enabled, status, variants, limit, cost, capabilities }) => ({ id, providerID, name, enabled, status, limit, cost, capabilities, variants: variants?.map((v) => ({ id: v.id })) }));
 }
 
 export const defaultModel = () => api<{ data: Model }>('/api/model/default').then((r) => r.data);

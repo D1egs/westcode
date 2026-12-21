@@ -11,7 +11,10 @@ fn vaults_dir() -> PathBuf { crate::apps::docs_dir_cached().unwrap_or_else(|_| h
 
 /// the app keeps a copy of its resource list on disk for the MCP server
 #[tauri::command]
-pub fn kb_save_resources(json: String) -> Result<(), String> {
+pub async fn kb_save_resources(json: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || kb_save_resources_sync(json)).await.map_err(|e| e.to_string())?
+}
+fn kb_save_resources_sync(json: String) -> Result<(), String> {
     let f = res_file();
     if let Some(d) = f.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     std::fs::write(f, json).map_err(|e| e.to_string())

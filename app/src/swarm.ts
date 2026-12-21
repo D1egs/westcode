@@ -9,12 +9,12 @@ const extractText = (m: api.RawMessage) => (m.content || []).filter((p) => p.typ
 
 export type Role = { id: string; name: string; agent: 'build' | 'plan'; color: string; brief: string };
 export const ROLES: Role[] = [
-  { id: 'builder', name: 'Builder', agent: 'build', color: '#e0a14a', brief: 'You are the Builder. Implement the task end to end. Make the changes, keep them small and clean, and finish with a short summary of what you changed.' },
-  { id: 'architect', name: 'Architect', agent: 'plan', color: '#7aa2f7', brief: 'You are the Architect. Do not edit files. Study the code and design the best approach: the files involved, the steps, and the trade-offs. Finish with a clear numbered plan.' },
-  { id: 'reviewer', name: 'Reviewer', agent: 'plan', color: '#f7768e', brief: 'You are the Reviewer. Do not edit files. Look for bugs, risks and edge cases the task could hit in this code. Finish with a ranked list of concerns and how to address each.' },
-  { id: 'researcher', name: 'Researcher', agent: 'plan', color: '#9ece6a', brief: 'You are the Researcher. Do not edit files. Find everything relevant in the codebase and explain how it works today. Finish with the facts someone needs before changing it.' },
-  { id: 'tester', name: 'Tester', agent: 'build', color: '#bb9af7', brief: 'You are the Tester. Write or update tests that prove the task works, run them, and report what passes and fails.' },
-  { id: 'solo', name: 'Solo', agent: 'build', color: '#73daca', brief: 'Do the task as well as you can, then summarise your result.' },
+  { id: 'builder', name: 'Builder', agent: 'build', color: 'var(--warn)', brief: 'You are the Builder. Implement the task end to end. Make the changes, keep them small and clean, and finish with a short summary of what you changed.' },
+  { id: 'architect', name: 'Architect', agent: 'plan', color: 'var(--info)', brief: 'You are the Architect. Do not edit files. Study the code and design the best approach: the files involved, the steps, and the trade-offs. Finish with a clear numbered plan.' },
+  { id: 'reviewer', name: 'Reviewer', agent: 'plan', color: 'var(--bad)', brief: 'You are the Reviewer. Do not edit files. Look for bugs, risks and edge cases the task could hit in this code. Finish with a ranked list of concerns and how to address each.' },
+  { id: 'researcher', name: 'Researcher', agent: 'plan', color: 'var(--ok)', brief: 'You are the Researcher. Do not edit files. Find everything relevant in the codebase and explain how it works today. Finish with the facts someone needs before changing it.' },
+  { id: 'tester', name: 'Tester', agent: 'build', color: 'var(--accent)', brief: 'You are the Tester. Write or update tests that prove the task works, run them, and report what passes and fails.' },
+  { id: 'solo', name: 'Solo', agent: 'build', color: 'var(--dim)', brief: 'Do the task as well as you can, then summarise your result.' },
 ];
 export const roleOf = (id: string) => ROLES.find((r) => r.id === id) || ROLES[0];
 

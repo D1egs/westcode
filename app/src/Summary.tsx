@@ -1,5 +1,6 @@
 // A Codex-style summary of the open chat: where it works, what changed, who helped, what it read.
 import { createMemo, createResource, For, Show } from 'solid-js';
+import { quiet } from './quiet';
 import { invoke } from '@tauri-apps/api/core';
 import { GitBranch, FileText, Globe, FilePen, PanelRightClose } from 'lucide-solid';
 import { state } from './store';
@@ -50,8 +51,8 @@ export default function Summary() {
       <div class="sm-h"><b>Summary</b><button class="tb-btn" aria-label="Close summary" onClick={() => setPanel(null)}><PanelRightClose size={15} /></button></div>
       <Show when={sid()} fallback={<p class="sm-empty">Open a chat to see what it changed and read.</p>}>
         <section>
-          <h4>Changes<Show when={files().length}><small>{files().length} files · <em class="add">+{total()[0]}</em> <em class="del">-{total()[1]}</em></small></Show></h4>
-          <div class="sm-row"><GitBranch size={14} /><span>{dir() ? baseName(dir()) : 'No folder'}<Show when={branch()}> · {branch()}</Show></span></div>
+          <h4>Changes<Show when={files().length}><small>{files().length} file{files().length === 1 ? '' : 's'} · <em class="add">+{total()[0]}</em> <em class="del">-{total()[1]}</em></small></Show></h4>
+          <div class="sm-row"><GitBranch size={14} /><span>{dir() ? baseName(dir()) : 'No folder'}<Show when={quiet(branch)}> · {quiet(branch)}</Show></span></div>
           <For each={files()} fallback={<div class="sm-dim">No files changed yet</div>}>{(f) => (
             <button class="sm-row" title={f.file} onClick={() => dispatchEvent(new CustomEvent('oc:review', { detail: { sid: sid(), file: f.file } }))}>
               <FilePen size={14} /><span class="sm-t">{label(f.file)}</span><em class="add">+{f.additions}</em><em class="del">-{f.deletions}</em>

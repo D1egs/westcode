@@ -18,11 +18,17 @@ export async function initMake() {
 export function watchMake(ms = 15 * 60_000) {
   until = Math.max(until, ms === Infinity ? Infinity : Date.now() + ms);
   if (timer) return;
-  timer = window.setInterval(async () => {
-    if (Date.now() > until) { clearInterval(timer); timer = 0; return; }
-    const got = await invoke<{ kind: string; name: string; text?: string; b64?: string; mime?: string }[]>('make_take').catch(() => []);
-    for (const g of got) await take(g).catch((e) => toast(`Couldn't import ${g.name}: ${e?.message || e}`));
-  }, 3000);
+  const tick = async () => {
+    if (Date.now() > until) { timer = 0; return; }
+    if (!document.hidden || ++skip >= 10) {
+      skip = 0;
+      const got = await invoke<{ kind: string; name: string; text?: string; b64?: string; mime?: string }[]>('make_take').catch(() => null) ?? [];
+      for (const g of got) await take(g).catch((e) => toast(`Couldn't import ${g.name}: ${e?.message || e}`));
+    }
+    timer = Date.now() <= until ? window.setTimeout(tick, 3000) : 0;
+  };
+  let skip = 0;
+  timer = window.setTimeout(tick, 3000);
 }
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

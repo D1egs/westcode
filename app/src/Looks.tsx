@@ -1,7 +1,7 @@
 // Looks: everything about how WestCode looks, in one page with a section rail.
 import { createEffect, createMemo, createSignal, For, JSX, on, onCleanup, onMount, Show } from 'solid-js';
 import { prefs, setPref, themeList, lookOf, LOOKS, WALLPAPERS, UI_FONTS, READ_FONTS, MONO_FONTS, resetLooks, pickTheme, setMode, type Prefs, type Theme, type Wallpaper } from './prefs';
-import { drawThumb, mediaUrl, saveMedia } from './wallpaper';
+import { destroyThumb, drawThumb, mediaUrl, saveMedia } from './wallpaper';
 import { Icon, ICON_PACKS } from './icons';
 import { SECRETS } from './secrets';
 import { PACKS } from './iconpacks';
@@ -146,6 +146,7 @@ function Wallpapers() {
   const CATS = ['All', 'Calm', 'Bold', 'Space', 'Western', 'Light', 'Yours'] as const;
   const [cat, setCat] = createSignal<(typeof CATS)[number]>('All');
   let file!: HTMLInputElement;
+  onCleanup(destroyThumb);
   const pick = (w: Wallpaper) => { if (w.kind === 'media' && !mediaUrl()) { file.click(); return; } setPref('wallpaper', w.id); };
   const onFile = async (f?: File | null) => { if (!f) return; await saveMedia(f); setPref('wallpaper', 'custom'); };
   const cur = () => WALLPAPERS.find((x) => x.id === prefs.wallpaper);

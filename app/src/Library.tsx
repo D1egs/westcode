@@ -112,7 +112,7 @@ export function Library(props: { onClose: () => void }) {
         <button class="s-back" onClick={props.onClose}><ArrowLeft size={15} />Back to app</button>
         <h1>Library</h1>
         <For each={NAV}>{([id, name, icon]) => (
-          <button classList={{ on: tab() === id }} onClick={() => setTab(id)}>{icon()}<span>{name}</span><i>{count(id)}</i></button>
+          <button classList={{ on: tab() === id }} onClick={() => setTab(id)}>{icon()}<span>{name}</span><Show when={count(id) !== ''}><i>{count(id)}</i></Show></button>
         )}</For>
         <p class="lib-foot">Everything here is free. Skills are playbooks the agent loads when a task fits. MCP servers give it new tools. Vaults let it read and write your notes.</p>
       </aside>

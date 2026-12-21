@@ -1,0 +1,54 @@
+/* Voice call: a panel over the corner of the workspace, so you can watch the agent work while you talk. */
+.vc {
+  position: fixed; right: 16px; top: 52px; z-index: 900; width: 340px; max-height: calc(100vh - 200px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 16px 14px;
+  border-radius: 22px; color: var(--text); background: var(--raised, var(--panel));
+  box-shadow: 0 24px 64px rgb(0 0 0 / .42), 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent);
+  animation: vc-in .55s var(--v2-spring, ease) both;
+}
+html[data-scheme="light"] .vc { box-shadow: 0 18px 48px rgb(0 0 0 / .14), 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent); }
+@keyframes vc-in { from { opacity: 0; transform: translateY(-14px) scale(.95); } }
+.vc-orb { display: grid; place-items: center; padding: 6px; border: 0; background: none; cursor: default; }
+.vc-status { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; font-weight: 550; }
+.vc-status time { font-weight: 400; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.vc-setup { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 10px 4px; text-align: center; }
+.vc-setup p { margin: 0; font-size: 13.5px; line-height: 1.5; text-wrap: balance; }
+.vc .vc-small { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); text-align: center; text-wrap: balance; }
+.vc-go { height: 34px; margin-top: 4px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; font: 550 13px var(--ui); background: var(--text); color: var(--bg); cursor: pointer; }
+.vc-go:hover { opacity: .9; }
+.vc-track { width: 180px; height: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.vc-track i { display: block; height: 100%; background: var(--text); transform-origin: left; transition: transform .3s ease; }
+.vc-feed { width: 100%; min-height: 48px; max-height: 210px; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 4px 6px; }
+.vc-line { margin: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.vc-line.you { align-self: flex-end; max-width: 88%; padding: 6px 11px; border-radius: 13px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.vc-line.now { color: var(--dim); }
+.vc .vc-err { color: var(--bad); }
+.vc-note { margin: 0; font-size: 12.5px; color: var(--bad); text-align: center; }
+.vc-ask { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.vc-ask p { margin: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.vc-ask b { font-weight: 550; }
+.vc-ask code { font: 12px/1.45 var(--mono); color: var(--dim); max-height: 72px; overflow: auto; overflow-wrap: anywhere; }
+.vc-ask div { display: flex; justify-content: flex-end; gap: 6px; }
+.vc-ask button { height: 28px; padding: 0 11px; border: 0; border-radius: 8px; font: 500 12.5px var(--ui); color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); cursor: pointer; }
+.vc-ask .yes { background: var(--text); color: var(--bg); }
+.vc-bar { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vc-btn { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); cursor: pointer; transition: background .15s, transform .35s var(--v2-spring, ease); }
+.vc-btn:hover { background: color-mix(in srgb, var(--text) 15%, transparent); }
+.vc-btn:active { transform: scale(.94); }
+.vc-btn.on { background: var(--text); color: var(--bg); }
+.vc-btn.end { background: #d93d42; color: #fff; }
+.vc-btn.end:hover { background: var(--bad); }
+.vc-voice { position: relative; }
+.vc-pill { height: 40px; padding: 0 12px 0 15px; border: 0; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--ui); color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); cursor: pointer; }
+.vc-pill:hover { background: color-mix(in srgb, var(--text) 15%, transparent); }
+.vc-pill span { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop.vc-voices { position: absolute; inset: auto auto calc(100% + 8px) 0; width: 250px; max-height: 330px; overflow: auto; z-index: 2; transform-origin: bottom left; }
+.vc-voices h5 { margin: 6px 8px 4px; font: 500 11.5px var(--ui); color: var(--dim); }
+.vc-voices .menu-i small { margin-left: auto; color: var(--dim); font-size: 12px; }
+
+/* minimised: one row in the corner */
+.vc.vc-mini { width: auto; flex-direction: row; gap: 10px; padding: 6px 8px 6px 6px; border-radius: 99px; }
+.vc-mini .vc-orb { padding: 0; cursor: pointer; border-radius: 50%; }
+.vc-mini .vc-status { padding-right: 4px; max-width: 200px; white-space: nowrap; }
+.vc-mini .vc-btn { width: 34px; height: 34px; }
+@media (prefers-reduced-motion: reduce) { .vc { animation: none; } }

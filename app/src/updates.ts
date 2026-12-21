@@ -44,7 +44,14 @@ export async function installUpdate() {
   toast(`Updating to WestCode ${u.version}…`);
   const off = await listen<[number, number]>('update:progress', ({ payload: [g, t] }) => setUpdating(t ? Math.round((100 * g) / t) : 0));
   try { await invoke('update_install', { url: u.url }); }
-  catch (e) { setUpdating(null); toast(`Update failed: ${e}`); }
+  catch (e) {
+    setUpdating(null);
+    const missing = /\b404\b|not found/i.test(String(e));
+    toast(missing ? `Couldn't download WestCode ${u.version}: the release file isn't available yet. Try again later.` : `Update to WestCode ${u.version} failed. Try again from Settings → General.`);
+    console.warn('update failed', e);
+    // the release may have been withdrawn: check again so a stale "available" banner goes away
+    if (missing) setTimeout(() => checkUpdate(), 1500);
+  }
   finally { off(); }
 }
 

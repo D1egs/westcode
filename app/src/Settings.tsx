@@ -16,9 +16,10 @@ import { ci, setOn, choose, saveSet, removeSet, MAX } from './instructions';
 import { state, pickModel, currentModel } from './store';
 import { connect, api } from './api';
 import { Icon } from './icons';
+import { MemorySettings, RulesSettings } from './MemorySettings';
 import { PickerSelect } from './Picker';
 
-export type Tab = 'profile' | 'general' | 'appearance' | 'models' | 'agent' | 'instructions' | 'accounts' | 'pets' | 'keyboard' | 'usage' | 'mcp' | 'about';
+export type Tab = 'profile' | 'general' | 'appearance' | 'models' | 'agent' | 'instructions' | 'memory' | 'accounts' | 'pets' | 'keyboard' | 'usage' | 'mcp' | 'about';
 const TABS: { id: Tab; name: string; icon: () => JSX.Element }[] = [
   { id: 'profile', name: 'Profile', icon: Icon.user },
   { id: 'general', name: 'General', icon: Icon.sliders },
@@ -26,6 +27,7 @@ const TABS: { id: Tab; name: string; icon: () => JSX.Element }[] = [
   { id: 'models', name: 'Models', icon: Icon.cpu },
   { id: 'agent', name: 'Permissions & Team', icon: Icon.shield },
   { id: 'instructions', name: 'Custom instructions', icon: Icon.pencil },
+  { id: 'memory', name: 'Memory', icon: Icon.layers },
   { id: 'accounts', name: 'Accounts', icon: Icon.link },
   { id: 'pets', name: 'Pets', icon: Icon.paw },
   { id: 'usage', name: 'Usage', icon: Icon.bolt },
@@ -157,6 +159,7 @@ function Agent() {
           </button>
         )}</For>
       </div>
+      <RulesSettings />
       <h2>Agent Team</h2>
       <div class="group">
         <Row title="Use Agent Team" note="Or type /team on"><Toggle k="team" /></Row>
@@ -458,7 +461,7 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
   createEffect(() => { if (tab() === 'appearance') dispatchEvent(new CustomEvent('oc:looks', { detail: 'interface' })); });
   const [q, setQ] = createSignal('');
   return (
-    <div class="s-scrim" onClick={(e) => e.target === e.currentTarget && props.onClose()} onKeyDown={(e) => e.key === 'Escape' && props.onClose()}>
+    <div class="s-scrim" tabIndex={-1} ref={(el) => queueMicrotask(() => { if (!el.contains(document.activeElement)) el.focus(); })} onClick={(e) => e.target === e.currentTarget && props.onClose()} onKeyDown={(e) => e.key === 'Escape' && props.onClose()}>
     <div class="settings">
       <header class="s-head"><b>Settings</b><button class="tb-btn" title="Close" onClick={props.onClose}><Icon.close /></button></header>
       <div class="s-main">
@@ -480,6 +483,7 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
           <Show when={tab() === 'models'}><Models /></Show>
           <Show when={tab() === 'agent'}><Agent /></Show>
           <Show when={tab() === 'instructions'}><Instructions /></Show>
+          <Show when={tab() === 'memory'}><MemorySettings /></Show>
           <Show when={tab() === 'accounts'}><Accounts /></Show>
           <Show when={tab() === 'pets'}><Pets /></Show>
           <Show when={tab() === 'keyboard'}><Keyboard /></Show>

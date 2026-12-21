@@ -13,7 +13,10 @@ fn safe(name: &str) -> Result<(), String> {
 
 /// Install (Some(body)) or remove (None) one skill at ~/.config/opencode/skill/<name>/SKILL.md.
 #[tauri::command]
-pub fn skill_set(name: String, body: Option<String>) -> Result<(), String> {
+pub async fn skill_set(name: String, body: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || skill_set_sync(name, body)).await.map_err(|e| e.to_string())?
+}
+fn skill_set_sync(name: String, body: Option<String>) -> Result<(), String> {
     safe(&name)?;
     let dir = cfg()?.join("skill").join(&name);
     match body {
@@ -24,14 +27,20 @@ pub fn skill_set(name: String, body: Option<String>) -> Result<(), String> {
 
 /// Names of installed skills in WestCode's skill folder.
 #[tauri::command]
-pub fn skill_list() -> Vec<String> {
+pub async fn skill_list() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || skill_list_sync()).await.unwrap_or_default()
+}
+fn skill_list_sync() -> Vec<String> {
     let Ok(d) = cfg().map(|c| c.join("skill")) else { return vec![] };
     std::fs::read_dir(d).map(|r| r.flatten().filter(|e| e.path().join("SKILL.md").exists()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
 }
 
 /// Add (Some(entry)) or remove (None) one MCP server in opencode.json.
 #[tauri::command]
-pub fn mcp_set(name: String, entry: Option<Value>) -> Result<(), String> {
+pub async fn mcp_set(name: String, entry: Option<Value>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || mcp_set_sync(name, entry)).await.map_err(|e| e.to_string())?
+}
+fn mcp_set_sync(name: String, entry: Option<Value>) -> Result<(), String> {
     safe(&name)?;
     let p = cfg()?.join("opencode.json");
     let mut c: Value = match std::fs::read_to_string(&p) {
@@ -48,7 +57,10 @@ pub fn mcp_set(name: String, entry: Option<Value>) -> Result<(), String> {
 
 /// Names of MCP servers in opencode.json.
 #[tauri::command]
-pub fn mcp_names() -> Vec<String> {
+pub async fn mcp_names() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || mcp_names_sync()).await.unwrap_or_default()
+}
+fn mcp_names_sync() -> Vec<String> {
     let Ok(p) = cfg().map(|c| c.join("opencode.json")) else { return vec![] };
     std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
         .and_then(|c| c.get("mcp").and_then(|m| m.as_object()).map(|m| m.keys().cloned().collect())).unwrap_or_default()
@@ -60,7 +72,10 @@ pub fn restart_app(app: tauri::AppHandle) { crate::stop_backend(&app.state::<cra
 
 /// newest StudioMCP.exe from Roblox Studio (Roblox or Froststrap installs)
 #[tauri::command]
-pub fn studio_mcp_path() -> Option<String> {
+pub async fn studio_mcp_path() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(studio_mcp_path_sync).await.ok().flatten()
+}
+fn studio_mcp_path_sync() -> Option<String> {
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = vec![];
     for base in [std::env::var("LOCALAPPDATA").ok().map(|l| PathBuf::from(l).join("Roblox").join("Versions")), std::env::var("APPDATA").ok().map(|a| PathBuf::from(a).join("Froststrap").join("Versions")), std::env::var("LOCALAPPDATA").ok().map(|l| PathBuf::from(l).join("Bloxstrap").join("Versions"))].into_iter().flatten() {
         for v in std::fs::read_dir(base).into_iter().flatten().flatten() {
@@ -74,7 +89,10 @@ pub fn studio_mcp_path() -> Option<String> {
 
 /// Obsidian vaults this PC knows about: [{name, path}]
 #[tauri::command]
-pub fn obsidian_vaults() -> Vec<Value> {
+pub async fn obsidian_vaults() -> Vec<Value> {
+    tauri::async_runtime::spawn_blocking(move || obsidian_vaults_sync()).await.unwrap_or_default()
+}
+fn obsidian_vaults_sync() -> Vec<Value> {
     let Ok(a) = std::env::var("APPDATA") else { return vec![] };
     let p = PathBuf::from(a).join("obsidian").join("obsidian.json");
     let Some(c) = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { return vec![] };

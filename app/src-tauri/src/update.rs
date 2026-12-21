@@ -53,18 +53,49 @@ pub fn ensure_engine(app: &tauri::AppHandle) -> Result<(), String> {
 #[derive(Serialize, Clone)]
 pub struct Update { version: String, current: String, url: String, notes: String, size: u64 }
 
+/// 2.0.0-alpha.2 is newer than 2.0.0-alpha.1, and the finished 2.0.0 is newer than both
 fn newer(a: &str, b: &str) -> bool {
-    let p = |s: &str| s.trim_start_matches('v').split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    let p = |s: &str| {
+        let s = s.trim().trim_start_matches('v');
+        let (core, pre) = s.split_once('-').map_or((s, None), |(c, p)| (c, Some(p)));
+        let nums = |x: &str| x.split('.').map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+        let stage = pre.map_or(9, |p| if p.starts_with("alpha") { 1 } else if p.starts_with("beta") { 2 } else { 3 });
+        (nums(core), stage, pre.map(|p| p.rsplit('.').next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0)).unwrap_or(0))
+    };
     p(a) > p(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::newer;
+    #[test]
+    fn versions() {
+        assert!(newer("v2.0.0-alpha.1", "1.3.2"));
+        assert!(newer("v2.0.0-alpha.2", "2.0.0-alpha.1"));
+        assert!(newer("v2.0.0-alpha.10", "2.0.0-alpha.9"));
+        assert!(newer("v2.0.0-beta.1", "2.0.0-alpha.3"));
+        assert!(newer("v2.0.0", "2.0.0-alpha.3"));
+        assert!(!newer("v1.3.2", "2.0.0-alpha.1"));
+        assert!(!newer("v2.0.0-alpha.1", "2.0.0-alpha.1"));
+    }
 }
 
 /// the latest release, if it is newer than this app
 #[tauri::command]
 pub async fn update_check() -> Result<Option<Update>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let v: serde_json::Value = agent().get(&format!("https://api.github.com/repos/{REPO}/releases/latest")).call().map_err(|e| e.to_string())?.into_json().map_err(|e| e.to_string())?;
-        let tag = v["tag_name"].as_str().unwrap_or("").to_string();
         let cur = env!("CARGO_PKG_VERSION").to_string();
+        // early versions follow early releases; finished versions only see finished ones
+        let path = if cur.contains('-') { "releases?per_page=15" } else { "releases/latest" };
+        let got: serde_json::Value = agent().get(&format!("https://api.github.com/repos/{REPO}/{path}")).call().map_err(|e| e.to_string())?.into_json().map_err(|e| e.to_string())?;
+        let v = match got {
+            serde_json::Value::Array(l) => {
+                let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or("").to_string();
+                l.into_iter().filter(|r| r["draft"] != true).reduce(|a, b| if newer(&tag(&b), &tag(&a)) { b } else { a }).unwrap_or_default()
+            }
+            one => one,
+        };
+        let tag = v["tag_name"].as_str().unwrap_or("").to_string();
         if !newer(&tag, &cur) { return Ok(None); }
         let asset = v["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().map_or(false, |n| n.ends_with("x64-setup.exe")));
         let Some(a) = asset else { return Ok(None) };

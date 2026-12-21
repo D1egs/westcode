@@ -31,8 +31,9 @@ export function loadPets() {
     const blocks = blocksOf(last?.content || [], !!live, last?.id || sid);
     const tool = [...blocks].reverse().find((b) => b.kind === 'tool' && b.status === 'running') as any;
     const reply = [...blocks].reverse().find((b) => b.kind === 'text') as any;
-    const verb = !live ? '' : tool ? `${tool.verb} ${String(tool.arg || '').split(/[\\/]/).pop()}`.trim().slice(0, 40) : reply ? 'Writing' : 'Thinking';
-    return { live: !!live, sid, verb, text: reply ? cleanForPet(reply.text) : '' };
+    const wants = !!state.forms[sid]?.length || /^Waiting for your/.test(live?.verb || '') ? 'I have a question' : state.perms[sid]?.length ? 'Can I do this?' : '';
+    const verb = wants ? wants : !live ? '' : tool ? `${tool.verb} ${String(tool.arg || '').split(/[\\/]/).pop()}`.trim().slice(0, 40) : reply ? 'Writing' : 'Thinking';
+    return { live: !!live, sid, verb, wants: !!wants, text: reply ? cleanForPet(reply.text) : '' };
   }, (d) => {
     if (!d) return;
     clearTimeout(timer);

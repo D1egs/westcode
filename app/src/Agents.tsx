@@ -10,7 +10,9 @@ import { setPanel } from './ui';
 const ICON: Record<string, any> = { builder: L.Hammer, architect: L.Compass, reviewer: L.ShieldCheck, researcher: L.Telescope, tester: L.FlaskConical, solo: L.Bot };
 const firstLines = (t: string, n = 3) => t.replace(/[#*_`>]/g, '').split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, n).join('\n');
 const [now, setNow] = createSignal(Date.now());
-setInterval(() => setNow(Date.now()), 1000);
+// one shared 1s clock, alive only while a card is mounted
+let users = 0, clock = 0;
+const useClock = () => { if (!users++) { setNow(Date.now()); clock = window.setInterval(() => setNow(Date.now()), 1000); } onCleanup(() => { if (!--users) clearInterval(clock); }); };
 const dur = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
 
 function StatusIc(p: { s: string }) {
@@ -47,6 +49,7 @@ function AgentNode(p: { l: Lane; last: boolean }) {
 }
 
 function SwarmCard(p: { sw: Swarm }) {
+  useClock();
   const [feed, setFeed] = createSignal(false);
   const states = createMemo(() => p.sw.lanes.map((l) => laneState(l).status));
   const total = () => Math.max(p.sw.total || 0, p.sw.lanes.length);

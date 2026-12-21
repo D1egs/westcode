@@ -37,9 +37,9 @@ export function Picker(props: {
     else if ((e.key === 'Enter' || e.key === 'Tab') && rows().length) { stop(); choose(rows()[at()]); }
     else if (e.key === 'Escape') { stop(); props.onClose(); }
   };
-  const down = (e: MouseEvent) => { if (!box.contains(e.target as Node)) props.onClose(); };
+  const down = (e: MouseEvent) => { const t = e.target as Element; if (!box.contains(t) && !(box.parentElement?.contains(t) && t.closest?.('[data-pop-toggle]'))) props.onClose(); };
   onMount(() => {
-    setTimeout(() => document.addEventListener('mousedown', down));
+    document.addEventListener('mousedown', down);
     if (props.search === false) document.addEventListener('keydown', key, true);
     const i = rows().findIndex((r) => r.id === props.value && r.group !== 'Recent'); if (i > 0) setAt(i);
   });

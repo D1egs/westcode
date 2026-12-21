@@ -10,7 +10,10 @@ export const setRemoved = (name: string, removed: boolean) => {
   localStorage.setItem('oc:skills-removed', JSON.stringify([...r]));
 };
 
-(async () => {
+// heavy: runs when the browser is idle, after first paint
+const idle = (fn: () => void) => { const w = window as any; if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: 8000 }); else setTimeout(fn, 2500); };
+
+idle(async () => {
   const have = await invoke<string[]>('skill_list').catch(() => null);
   if (!have) return;
   const gone = removedSkills();
@@ -25,7 +28,7 @@ export const setRemoved = (name: string, removed: boolean) => {
     await invoke('skill_set', { name: s.name, body: s.body }).then(() => { seen[s.name] = h; }).catch(() => {});
   }
   localStorage.setItem('oc:skill-ver', JSON.stringify(seen));
-})();
+});
 
 /* ---------- free-assets: one skill listing every resource the user keeps on ---------- */
 import { RESOURCES } from './catalog';
@@ -40,7 +43,7 @@ export const syncAssets = (off = resOff()) => {
   localStorage.setItem('oc:res-off', JSON.stringify(off));
   return invoke('skill_set', { name: 'free-assets', body: assetsSkill(off) });
 };
-syncAssets().catch(() => {});
+idle(() => { syncAssets().catch(() => {}); });
 
 // keep a copy of the resource list where WestCode's knowledge MCP server can search it
 setTimeout(() => { invoke('kb_save_resources', { json: JSON.stringify(RESOURCES.map(({ name, kind, url, license, note, how }) => ({ name, kind, url, license, note, how }))) }).catch(() => {}); }, 3000);

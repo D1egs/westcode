@@ -1,6 +1,7 @@
 // Files: the project tree beside the chat. Folders load as you open them,
 // git status shows as M / A / ? badges, a file opens in a read-only preview.
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { quiet } from './quiet';
 import { createStore } from 'solid-js/store';
 import { invoke } from '@tauri-apps/api/core';
 import { ChevronRight, RefreshCw, X, AtSign, FolderSearch, Globe, ArrowLeft, FolderOpen, Folder } from 'lucide-solid';
@@ -23,7 +24,7 @@ export default function FilesPanel() {
   const [git, { refetch: regit }] = createResource(root, (r) => invoke<[string, string][]>('git_status', { root: r }).catch(() => [] as [string, string][]));
   const badges = createMemo(() => {
     const m = new Map<string, string>();
-    for (const [c, p] of git() || []) {
+    for (const [c, p] of quiet(git) || []) {
       const code = c === '??' ? '?' : c.includes('A') ? 'A' : c.includes('D') ? 'D' : 'M';
       const path = p.replace(/^"|"$/g, '').split(' -> ').pop()!.replace(/\/$/, '');
       m.set(path, code);
@@ -114,7 +115,7 @@ export default function FilesPanel() {
 function FilePreview(props: { root: string; rel: string; onBack: () => void; onMention: () => void }) {
   const abs = () => props.root.replace(/[\\/]$/, '') + '/' + props.rel;
   const [data] = createResource(abs, (p) => preview(p).catch((e) => ({ kind: 'error' as const, text: String(e), size: 0, truncated: false })));
-  const lines = createMemo(() => { const d = data(); if (!d || d.kind !== 'text') return []; return highlightLines((d.text || '').split('\n').slice(0, 5000), langOf(props.rel)); });
+  const lines = createMemo(() => { const d = quiet(data); if (!d || d.kind !== 'text') return []; return highlightLines((d.text || '').split('\n').slice(0, 5000), langOf(props.rel)); });
   const html = /\.html?$/i.test(props.rel);
   return (
     <div class="fp">
@@ -122,11 +123,11 @@ function FilePreview(props: { root: string; rel: string; onBack: () => void; onM
         <button class="tb-btn" title="Back" aria-label="Back" onClick={props.onBack}><ArrowLeft size={15} /></button>
         <FileIcon name={props.rel} size={14} /><b title={props.rel}>{props.rel.split('/').pop()}</b>
         <span class="sp-sp" />
-        <Show when={html}><button class="tb-btn" title="Preview page" aria-label="Preview page" onClick={() => { const d = data(); if (d?.text) dispatchEvent(new CustomEvent('oc:artifact', { detail: { title: props.rel.split('/').pop(), html: d.text } })); }}><Globe size={14} /></button></Show>
+        <Show when={html}><button class="tb-btn" title="Preview page" aria-label="Preview page" onClick={() => { const d = quiet(data); if (d?.text) dispatchEvent(new CustomEvent('oc:artifact', { detail: { title: props.rel.split('/').pop(), html: d.text } })); }}><Globe size={14} /></button></Show>
         <button class="tb-btn" title="Mention in chat" aria-label="Mention in chat" onClick={props.onMention}><AtSign size={14} /></button>
         <button class="tb-btn" title="Show in Explorer" aria-label="Show in Explorer" onClick={() => invoke('reveal_file', { path: abs() }).catch((e) => toast(String(e)))}><FolderSearch size={14} /></button>
       </div>
-      <Show when={data()} fallback={<div class="empty-state small"><span class="spin" /></div>}>{(d) => (
+      <Show when={quiet(data)} fallback={<div class="empty-state small"><span class="spin" /></div>}>{(d) => (
         <Show when={d().kind === 'text'} fallback={
           <Show when={d().kind === 'image'} fallback={<div class="empty-state small">{d().kind === 'binary' ? `Binary file · ${kb(d().size)}` : d().text}</div>}>
             <button class="fp-img" onClick={() => openLightbox([{ path: abs() }])}><img src={(d() as any).data} alt={props.rel} /></button>

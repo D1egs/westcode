@@ -6,7 +6,7 @@ const post = <T>(p: string, b: unknown = {}) => api<T>(p, { method: 'POST', body
 const loc = (dir?: string) => (dir ? '?location[directory]=' + encodeURIComponent(dir.split(String.fromCharCode(92)).join('/')) : '');
 const toast = (t: string) => dispatchEvent(new CustomEvent('oc:toast', { detail: t }));
 
-export type InboxItem = { id: string; type?: string; item?: { type?: string; payload?: { text?: string } }; payload?: { text?: string }; text?: string };
+export type InboxItem = { id: string; delivery?: 'steer' | 'queue'; type?: string; item?: { type?: string; payload?: { text?: string } }; payload?: { text?: string }; text?: string };
 export const listInbox = (sid: string) => api<{ data: InboxItem[] }>(`/api/session/${sid}/inbox`).then((r) => r.data || []).catch(() => [] as InboxItem[]);
 export const cancelInbox = (sid: string, id: string) => api(`/api/session/${sid}/inbox/${id}`, { method: 'DELETE' });
 export const inboxText = (x: InboxItem) => x.item?.payload?.text ?? x.payload?.text ?? x.text ?? '';
@@ -26,6 +26,7 @@ const compacting = new Set<string>();
 export async function compact(sid: string) {
   if (compacting.has(sid)) return;
   compacting.add(sid);
+  const before = [...(state.msgs[sid] || [])].reverse().find((m: any) => m.type === 'compaction')?.id;
   try {
     await post(`/api/session/${sid}/compact`, {});
     toast('Compacting the conversation…');
@@ -34,7 +35,8 @@ export async function compact(sid: string) {
       await new Promise((r) => setTimeout(r, 1500));
       await loadMessages(sid).catch(() => {});
       const c = [...(state.msgs[sid] || [])].reverse().find((m: any) => m.type === 'compaction') as any;
-      if (c && (c.status === 'completed' || c.summary)) { break; }
+      if (c && c.id !== before && c.status === 'failed') { toast('Could not compact: ' + (c.error?.message || 'the model gave no usable summary') + '. Nothing was lost.'); break; }
+      if (c && c.id !== before && (c.status === 'completed' || c.summary)) { toast('Compacted'); break; }
     }
   } catch (e) { toast('Could not compact: ' + (e instanceof Error ? e.message : e)); }
   compacting.delete(sid);

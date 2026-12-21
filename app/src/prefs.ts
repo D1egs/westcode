@@ -280,6 +280,10 @@ export type Prefs = {
   permMode: 'manual' | 'edits' | 'auto' | 'bypass';
   /** Agent Team: pick a model per message */
   team: boolean;
+  /** let WestCode think less on short questions; off = always the effort you set */
+  autoEffort: boolean;
+  /** compact a chat by itself when it is this full (percent); 0 = never */
+  autoCompact: number;
   seats: { hard: string; ask: string; fix: string };
   sound: boolean;
   wallDim: number;           // 0..0.8 darkens the backdrop
@@ -312,13 +316,13 @@ const DEFAULTS: Prefs = {
   theme: 'oled', uiFont: 'auto', readFont: 'auto', textSize: 16, width: 'normal',
   sendKey: 'enter', showThinking: false, showDiffs: true, autoContinue: true, compactTools: false, motion: true, wallpaper: 'none', sound: false,
   wallSpeed: 1, wallStrength: 0.8, wallDim: 0.25, mediaBlur: 0, glass: 14, tint: 0.7, grainAmt: 0, wallCursor: true,
-  quality: 'balanced', fps: 120, autoUpdate: true, pauseUnfocused: true, lightweight: false, splash: true, showEmpty: false, notify: true,
+  quality: 'balanced', fps: 60, autoUpdate: true, pauseUnfocused: true, lightweight: false, splash: true, showEmpty: false, notify: true,
   accent: '', density: 'cozy', sidebarWidth: 278, uiSize: 14, bubbleStyle: 'auto',
   glassMode: 'off', lgBlur: 22, lgSat: 1.6, lgSpec: 0.7, lgRefract: 14, lgTint: 0.35,
   iconPack: 'auto', iconStroke: 1.75, iconSize: 16, monoFont: 'auto', ligatures: true, letterSpacing: 0, lineHeight: 1.6,
   fxMsg: true, fxRipple: false, fxGlow: false, fxSlide: true, fxShimmer: true, fxConfetti: false, fxParallax: false, fxTilt: false, fxIntensity: 1,
   cursorTrail: 'off', corners: 1, secrets: true, secretsFound: [], appIcon: 'themed',
-  mode: 'dark', darkTheme: 'oled', lightTheme: 'desert', profileName: '', callMe: '', work: '', personal: '', permMode: 'manual', team: false, seats: { hard: '', ask: '', fix: '' },
+  mode: 'dark', darkTheme: 'oled', lightTheme: 'desert', profileName: '', callMe: '', work: '', personal: '', permMode: 'manual', team: false, autoEffort: false, autoCompact: 0, seats: { hard: '', ask: '', fix: '' },
 };
 
 const load = (): Prefs => {
@@ -326,8 +330,8 @@ const load = (): Prefs => {
 };
 
 const [prefs, setPrefsRaw] = createStore<Prefs>(load());
-// one time: wallpapers run at 120 fps by default
-if (!localStorage.getItem('oc:fps120')) { localStorage.setItem('oc:fps120', '1'); if (prefs.fps === 30) { setPrefsRaw('fps', 120); localStorage.setItem('oc:prefs', JSON.stringify(prefs)); } }
+// one time: wallpapers run at 60 fps by default
+if (!localStorage.getItem('oc:fps120')) { localStorage.setItem('oc:fps120', '1'); if (prefs.fps === 30) { setPrefsRaw('fps', 60); localStorage.setItem('oc:prefs', JSON.stringify(prefs)); } }
 // one time: move everyone to the new default look, OLED Black
 if (!localStorage.getItem('oc:oled-default')) {
   localStorage.setItem('oc:oled-default', '1');
@@ -367,9 +371,11 @@ export function applyPrefs() {
     let t = themeOf(prefs.theme);
     // themes are fixed up for contrast here, so no theme can be hard to read
     const bg = t.c.bg;
+    // greys sit on menus and cards too, so they must read on every surface
+    const over = (c: string, min: number) => [bg, t.c.panel, t.c.raised, t.c.hover].reduce((x, s) => readable(x, s, min), c);
     const fixed: Record<string, string> = { ...t.c,
-      text: readable(t.c.text, bg, 9), dim: readable(t.c.dim, bg, 5), faint: readable(t.c.faint, bg, 3.2),
-      accent: readable(t.c.accent, bg, 3.2), onAccent: readable(t.c.onAccent ?? (t.c as any).on_accent ?? '#ffffff', readable(t.c.accent, bg, 3.2), 4.5),
+      text: readable(t.c.text, bg, 9), dim: over(t.c.dim, 5), faint: over(t.c.faint, 4),
+      accent: readable(t.c.accent, bg, 3.2), accentText: over(readable(t.c.accent, bg, 3.2), 4.6), onAccent: readable(t.c.onAccent ?? (t.c as any).on_accent ?? '#ffffff', readable(t.c.accent, bg, 3.2), 4.5),
     };
     t = { ...t, c: fixed as any };
     for (const [k, v] of Object.entries(t.c)) r.setProperty('--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()), v);
@@ -422,6 +428,7 @@ export function applyPrefs() {
     const m = parseInt(secondOf(t).slice(1), 16);
     r.setProperty('--link', linkOf(t));
     r.setProperty('--sel', `color-mix(in srgb, ${t.c.accent} 35%, transparent)`);
+    r.setProperty('--warn', t.light ? '#9a6200' : '#e5b04a'); r.setProperty('--info', t.light ? '#1767c2' : '#6cb2ff');
     r.setProperty('--ok-strong', t.light ? '#1f883d' : '#238636');
     r.setProperty('--ocm-accent-2', `${(m >> 16) & 255} ${(m >> 8) & 255} ${m & 255}`);
     const k = parseInt(t.c.text.slice(1), 16);

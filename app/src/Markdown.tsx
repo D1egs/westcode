@@ -55,16 +55,20 @@ function paint(code: HTMLElement) {
 /** Markdown that re-renders at most once a frame while it streams. */
 export function Markdown(props: { text: string; class?: string }) {
   const [html, setHtml] = createSignal('');
-  let raf = 0;
+  let raf = 0, tmo = 0, lastAt = 0, lastText: string | null = null;
+  const flush = (t: string) => { raf = 0; lastAt = performance.now(); if (t !== lastText) { lastText = t; setHtml(render(t)); } };
   createEffect(() => {
     const t = props.text;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => setHtml(render(t)));
+    cancelAnimationFrame(raf); clearTimeout(tmo); raf = tmo = 0;
+    const wait = 80 - (performance.now() - lastAt);
+    // at most one render per 80 ms while streaming; the last text always lands
+    if (wait <= 0) raf = requestAnimationFrame(() => flush(t));
+    else tmo = window.setTimeout(() => { tmo = 0; raf = requestAnimationFrame(() => flush(t)); }, wait);
   });
   let el!: HTMLDivElement;
   let disposers: (() => void)[] = [];
   const clear = () => { disposers.forEach((d) => d()); disposers = []; };
-  onCleanup(() => { cancelAnimationFrame(raf); clear(); el?.querySelectorAll('code[data-lang]').forEach((c) => seen.unobserve(c)); });
+  onCleanup(() => { cancelAnimationFrame(raf); clearTimeout(tmo); clear(); el?.querySelectorAll('code[data-lang]').forEach((c) => seen.unobserve(c)); });
   // widgets are rebuilt after each render; their values survive in the widget module
   createEffect(() => {
     html();

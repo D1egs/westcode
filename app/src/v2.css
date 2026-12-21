@@ -1,0 +1,106 @@
+/* WestCode V2: identity and motion layer. Loaded last.
+   - real spring easing (CSS linear()) for every enter/exit
+   - an ambient aura that breathes behind the workspace while an agent works
+   - a living border on the composer while a turn runs
+   - calmer, tighter type with one hierarchy */
+:root {
+  --v2-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.088 25.6%, 1.085 28.1%, 1.059 32.2%, 1.008 41.2%, 0.989 46.6%, 0.996 62.5%, 1);
+  --v2-snap: cubic-bezier(.2, .8, .2, 1);
+  --v2-glow: color-mix(in srgb, var(--accent) 55%, var(--text) 10%);
+  --v2-aura-a: color-mix(in srgb, var(--accent) 22%, transparent);
+  --v2-aura-b: color-mix(in srgb, var(--accent) 10%, #7a5cff 12%);
+  --v2-tracking: -0.011em;
+}
+body { letter-spacing: var(--v2-tracking); font-feature-settings: "ss01", "cv11"; text-rendering: optimizeLegibility; }
+
+/* ---------- ambient aura: only while an agent is working ---------- */
+.main { position: relative; isolation: isolate; }
+.main::before {
+  content: ""; position: absolute; inset: -20% -10% auto; height: 70%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 50% at 30% 30%, var(--v2-aura-a), transparent 70%),
+    radial-gradient(35% 45% at 70% 20%, var(--v2-aura-b), transparent 70%);
+  filter: blur(40px); opacity: 0; transform: translate3d(0, -4%, 0) scale(1.05);
+  transition: opacity .9s ease, transform 1.4s var(--v2-snap);
+}
+.app.working .main::before { opacity: .9; transform: none; animation: v2-aura 14s ease-in-out infinite alternate; }
+@keyframes v2-aura {
+  0% { background-position: 0 0, 0 0; transform: translate3d(-3%, 0, 0) rotate(-2deg); }
+  100% { transform: translate3d(3%, 2%, 0) rotate(2deg); }
+}
+
+/* ---------- composer: living border while the agent runs ---------- */
+@property --v2-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.composer { position: relative; }
+.composer::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--v2-angle), transparent 0 60%, var(--v2-glow) 75%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .4s ease;
+}
+.app.working .composer::after { opacity: 1; animation: v2-spin 3.2s linear infinite; }
+@keyframes v2-spin { to { --v2-angle: 360deg; } }
+
+/* ---------- motion: springs on everything that appears ---------- */
+@keyframes v2-in { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes v2-pop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+.pop, .pk, .ctx-pop, .add-menu { animation: v2-pop .42s var(--v2-spring) both !important; transform-origin: top left; }
+.model-pk, .add-menu, .pk-up { transform-origin: bottom right; }
+.search, .s-scrim .settings, .dlg { animation: v2-pop .5s var(--v2-spring) both !important; }
+.scrim, .s-scrim, .dlg-scrim { animation: v2-fade .2s ease both; }
+@keyframes v2-fade { from { opacity: 0; } }
+.chat-in, .turn:last-child, .user:last-child { animation: v2-in .45s var(--v2-spring) both; }
+.home h1 { animation: v2-in .6s var(--v2-spring) both; }
+.home .composer { animation: v2-in .6s .06s var(--v2-spring) both; }
+.home .home-ctx { animation: v2-in .6s .12s var(--v2-spring) both; }
+
+/* press feedback: buttons give a little, then spring back */
+:is(.tb-btn, .chip, .menu-i, .quick > button, .row-chat, .send, .s-tab, .btn):active { transform: scale(.97); }
+:is(.tb-btn, .chip, .menu-i, .quick > button, .row-chat, .send, .s-tab, .btn) { transition: background-color .14s, color .14s, transform .35s var(--v2-spring) !important; }
+
+/* sidebar: active row gets an accent tick that springs in */
+.sidebar .row-chat { position: relative; }
+.sidebar .row-chat::before {
+  content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 2px;
+  background: var(--accent); transform: scaleY(0); transition: transform .45s var(--v2-spring);
+}
+.sidebar .row-chat.on::before { transform: scaleY(1); }
+/* a chat that is working shows a tiny breathing dot */
+.sidebar .row-chat .live-dot, .sidebar .row-chat .spin { width: 6px !important; height: 6px !important; border: 0 !important; border-radius: 50%; background: var(--accent); animation: v2-breathe 1.4s ease-in-out infinite !important; }
+@keyframes v2-breathe { 50% { opacity: .35; transform: scale(.7); } }
+
+/* ---------- type hierarchy ---------- */
+.home h1 { font-size: 30px !important; letter-spacing: -.025em !important; background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--text) 62%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+.home h1 .h-proj { -webkit-text-fill-color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+.titlebar .t-title, .titlebar .title { font-weight: 500; font-size: 13px; color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .main::before, .composer::after, .sidebar .row-chat .live-dot { animation: none !important; }
+  .pop, .pk, .search, .s-scrim .settings, .dlg, .turn:last-child, .user:last-child, .home * { animation: none !important; }
+}
+.home-orb { border: 0; background: none; padding: 0; margin: 0 auto -6px; display: grid; place-items: center; cursor: pointer; animation: v2-in .7s var(--v2-spring) both; transition: transform .5s var(--v2-spring); }
+.home-orb:hover { transform: scale(1.08); }
+.home-orb:active { transform: scale(.96); }
+
+/* sidebar: one icon column and one label column, shared by actions, folders and chats */
+.sidebar .group-t { padding: 0 !important; }
+.sidebar .group-t .fi { width: 16px !important; height: 16px !important; flex: none; }
+.sidebar .fgroup .row-chat { padding-left: 34px !important; }
+.sidebar .fgroup .empty, .sidebar .fgroup .more-rows { padding-left: 34px !important; }
+.sidebar .chats > .row-chat, .sidebar .sec-h ~ .row-chat { padding-left: 8px !important; }
+/* the composer is the same surface on the home page and in a chat */
+.home .composer { background: var(--raised, var(--panel)) !important; border-color: var(--p-border) !important; border-radius: 16px !important; }
+html[data-scheme="light"] .composer { box-shadow: 0 6px 24px rgb(0 0 0 / .07) !important; }
+.sidebar .chats { margin-top: 6px; }
+/* stop is a control, not an error */
+.composer .send.stop { background: var(--text) !important; color: var(--bg) !important; }
+
+/* settings and library: rows separated by a hairline, no boxes inside boxes */
+.s-body .group { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.s-body .group > .row { padding-left: 0 !important; padding-right: 0 !important; border-color: var(--p-border) !important; }
+.s-body .group > .row:first-child { border-top: 0 !important; }
+.lib-grid { gap: 2px 12px !important; }
+.lib-card { background: none !important; border-color: transparent !important; box-shadow: none !important; border-radius: 12px !important; padding: 12px !important; }
+.lib-card:hover { background: var(--p-tint-1) !important; }
+.lib-card .lib-tg { border-color: transparent !important; background: var(--p-tint-1); }
+.lib-card .lib-tg:hover { background: var(--p-tint-2) !important; }

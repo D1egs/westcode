@@ -1,10 +1,12 @@
 import { forkAt } from './agentx';
 import './chat2.css';
+import './turn.css';
 import { Dynamic } from 'solid-js/web';
 import * as L from 'lucide-solid';
 import { checkpointFor, restore } from './checkpoints';
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, Index } from 'solid-js';
-import { state, answer, send } from './store';
+import { ask } from './dialog';
+import { state, answer, send, loadState, loadMessages } from './store';
 import { SwarmCards } from './SwarmUI';
 import { textOf, editInComposer } from './extras';
 import { Icon, FileIcon } from './icons';
@@ -13,9 +15,14 @@ import type { Permission } from './api';
 import { blocksOf, editedFiles, undoPlan, type Block, type Todo } from './feed';
 import { invoke } from '@tauri-apps/api/core';
 import { Markdown } from './Markdown';
+import { boardsIn, designOf } from './design';
+// in a design chat the boards are on the canvas; the transcript only names them
+const boardLine = (t: string) => t.replace(/```html[^\n]*\n[\s\S]*?(```|$)/g, (m) => { const b = boardsIn(m)[0]; return b ? `\n**${b.name}** ${b.open ? 'is being drawn' : 'is on the canvas'}\n` : m.endsWith('```') ? m : ''; });
 import type { RawMessage } from './api';
 import { prefs } from './prefs';
-import { ProvIcon, cleanName } from './Composer';
+import { ProvIcon, cleanName, provName } from './ModelPicker';
+import { LiveStatus, Question } from './HarnessUI';
+import { effortName } from './harness';
 import { cleanPrompt } from './hidden';
 import { hookRuns, type HookRun } from './hooks';
 import { Thumbs } from './Thumb';
@@ -28,14 +35,15 @@ const secs = (ms: number) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))
 
 function Thought(props: { text: string; ms?: number; live: boolean }) {
   const [open, setOpen] = createSignal(prefs.showThinking);
+  const [ever, setEver] = createSignal(open());
   return (
-    <div class="thought" classList={{ open: open() }}>
-      <button class="thought-h" onClick={() => setOpen(!open())}>
-        <Show when={props.live} fallback={<Icon.brain />}><Icon.spin /></Show>
-        {props.live ? 'Thinking' : props.ms ? `Thought for ${secs(props.ms)}` : 'Thought'}
+    <div class="thought tl-row" classList={{ open: open() }}>
+      <button class="thought-h" aria-expanded={open()} onClick={() => { setEver(true); setOpen(!open()); }}>
+        <span class="tl-node"><Show when={props.live} fallback={<i class="tl-pip" />}><i class="tl-ring" /></Show></span>
+        <span class="th-t">{props.live ? 'Thinking' : props.ms ? `Thought for ${secs(props.ms)}` : 'Reasoning'}</span>
         <span class="tool-chev"><Icon.fwd /></span>
       </button>
-      <Show when={open()}><div class="thought-b">{props.text}</div></Show>
+      <div class="collapse" classList={{ open: open() }}><div><Show when={ever()}><div class="thought-b">{props.text}</div></Show></div></div>
     </div>
   );
 }
@@ -44,7 +52,7 @@ const toolIcon = (v: string) => {
   const k = v.toLowerCase();
   if (/bash|shell|run|command|terminal|powershell/.test(k)) return L.SquareTerminal;
   if (/^write|create/.test(k)) return L.FilePlus2;
-  if (/edit|patch|replace/.test(k)) return L.FilePen;
+  if (/edit|update|patch|replace/.test(k) && !/todo/.test(k)) return L.FilePen;
   if (/grep|search/.test(k)) return k.includes('web') ? L.Globe : L.TextSearch;
   if (/glob|list|ls/.test(k)) return L.FolderTree;
   if (/read|view|open/.test(k)) return L.FileText;
@@ -101,18 +109,29 @@ function Tool(props: { b: Block & { kind: 'tool' }; root?: string }) {
   const more = () => edit() || (out() && out().split('\n').length > 1) || props.b.status === 'error';
   const I = () => toolIcon(props.b.verb);
   const [ever, setEver] = createSignal(open());
+  // how long the call took, when we watched it run
+  const [dur, setDur] = createSignal(0);
+  const t0 = Date.now(); let watched = props.b.status === 'running';
+  createEffect(() => { const st = props.b.status; if (st === 'running') watched = true; else if (watched) { watched = false; setDur(Date.now() - t0); } });
   const img = () => (props.b.status !== 'running' && props.b.arg && /write|update|edit|create/i.test(props.b.verb) && isImage(props.b.arg) ? [absPath(props.root, props.b.arg)] : []);
   const dev = () => (props.b.status !== 'running' ? DEV_URL.exec(props.b.output || '')?.[0]?.replace('0.0.0.0', 'localhost') : undefined);
   return (
     <div class="tool" data-s={props.b.status} data-v={props.b.verb} classList={{ open: open() }}>
       <button class="tool-h" aria-expanded={more() ? open() : undefined} onClick={() => { if (!more()) return; setEver(true); setOpen(!open()); }}>
-        <span class="wc-tic" data-s={props.b.status}><Show when={props.b.status === 'running'} fallback={<Dynamic component={I()} size={15} />}><Icon.spin /></Show></span>
+        <span class="tl-node" data-s={props.b.status}>
+          <Switch fallback={<L.Check size={9} stroke-width={3.2} />}>
+            <Match when={props.b.status === 'running'}><i class="tl-ring" /></Match>
+            <Match when={props.b.status === 'error'}><L.X size={9} stroke-width={3.2} /></Match>
+          </Switch>
+        </span>
+        <span class="wc-tic" data-s={props.b.status}><Dynamic component={I()} size={14} /></span>
         <b>{props.b.verb}</b>
         <Show when={props.b.arg}><span class="arg">{props.b.arg}</span></Show>
         <Show when={props.b.add || props.b.del}>
           <span class="diff"><Show when={props.b.add}><ins>+{props.b.add}</ins></Show><Show when={props.b.del}><del>−{props.b.del}</del></Show></span>
         </Show>
         <span class="tool-sp" />
+        <Show when={dur() >= 1000}><span class="tl-dur">{(dur() / 1000).toFixed(dur() < 10000 ? 1 : 0)}s</span></Show>
         <Show when={more()}><span class="tool-chev"><Icon.down /></span></Show>
       </button>
       <Show when={summary(props.b)}><div class="tool-sum"><span class="tree"><Icon.tree /></span>{summary(props.b)}</div></Show>
@@ -133,7 +152,7 @@ function Tool(props: { b: Block & { kind: 'tool' }; root?: string }) {
 function Compacted(props: { m: { status?: string; summary?: string; reason?: string } }) {
   const done = () => props.m.status === 'completed' || !!props.m.summary;
   return (
-    <div class="compacted"><span class="ln" /><span class="compacted-t">{done() ? 'Compacted' : 'Compacting…'}</span><span class="ln" /></div>
+    <div class="compacted"><span class="ln" /><span class="compacted-t">{done() ? 'Compacted' : props.m.status === 'failed' ? 'Compacting failed, the chat is unchanged' : 'Compacting…'}</span><span class="ln" /></div>
   );
 }
 
@@ -151,7 +170,7 @@ export function TodoList(props: { items: Todo[]; title?: string }) {
 
 function CopyBtn(props: { text: () => string }) {
   const [done, setDone] = createSignal(false);
-  return <button class="act-btn" title="Copy" onClick={() => { navigator.clipboard.writeText(props.text()); setDone(true); setTimeout(() => setDone(false), 1200); }}>{done() ? <Icon.check /> : <Icon.copy />}</button>;
+  return <button class="act-btn" title="Copy" onClick={async () => { try { await navigator.clipboard.writeText(props.text()); setDone(true); setTimeout(() => setDone(false), 1200); } catch { dispatchEvent(new CustomEvent('oc:toast', { detail: "Couldn't copy to the clipboard" })); } }}>{done() ? <Icon.check /> : <Icon.copy />}</button>;
 }
 
 function Changes(props: { sid: string; m: RawMessage; before?: string }) {
@@ -189,10 +208,14 @@ function Changes(props: { sid: string; m: RawMessage; before?: string }) {
   );
 }
 
-function stepsSummary(items: Block[]): string {
-  const n: Record<string, number> = {}; const files: string[] = []; let thought = false;
+type ToolB = Block & { kind: 'tool' };
+
+/** what a run of steps did, as short phrases ("edited 2 files", "ran 3 commands") */
+function bitsOf(items: Block[]) {
+  const n: Record<string, number> = {}; const files: string[] = []; let thought = false, ms = 0, failed = 0;
   for (const b of items as any[]) {
-    if (b.kind === 'thought') { thought = true; continue; }
+    if (b.kind === 'thought') { thought = true; ms += b.ms || 0; continue; }
+    if (b.status === 'error') failed++;
     const v = String(b.verb || '').toLowerCase();
     const k = /write|create/.test(v) ? 'created' : /edit|update|patch/.test(v) ? 'edited' : /bash|run|shell|command/.test(v) ? 'cmd' : /read|view/.test(v) ? 'read' : /search|grep|glob|find|list/.test(v) ? 'search' : /fetch|web|browse|navigate/.test(v) ? 'web' : 'tool';
     n[k] = (n[k] || 0) + 1;
@@ -202,40 +225,148 @@ function stepsSummary(items: Block[]): string {
   const bits: string[] = [];
   if (n.created) bits.push('created ' + (n.created === 1 && files[0] ? files[0] : `${n.created} files`));
   if (n.edited) bits.push('edited ' + (n.edited === 1 && !n.created && files[0] ? files[0] : `${n.edited} files`));
+  if (n.cmd) bits.push('ran ' + pl(n.cmd, 'a command', 'commands'));
   if (n.read) bits.push('read ' + pl(n.read, 'a file', 'files'));
   if (n.search) bits.push(n.search === 1 ? 'searched' : `searched ${n.search} times`);
-  if (n.cmd) bits.push('ran ' + pl(n.cmd, 'a command', 'commands'));
   if (n.web) bits.push('browsed ' + pl(n.web, 'a page', 'pages'));
   if (n.tool) bits.push('used ' + pl(n.tool, 'a tool', 'tools'));
-  if (!bits.length) return thought ? 'Thought' : 'Working';
-  const t = bits.join(', ');
-  return t[0].toUpperCase() + t.slice(1);
+  return { bits, thought, ms, failed, tools: items.some((b) => b.kind === 'tool') };
 }
 
-function Steps(props: { items: Block[]; live: boolean; root?: string }) {
+const isScan = (b: Block): b is ToolB => b.kind === 'tool' && /^(Read|Search|List)$/.test(b.verb) && b.status !== 'error';
+
+/** consecutive reads and searches fold into one expandable row */
+function ScanGroup(props: { bs: ToolB[]; root?: string }) {
   const [open, setOpen] = createSignal(false);
-  const running = () => props.live || props.items.some((b: any) => b.status === 'running');
-  const failed = () => props.items.some((b: any) => b.status === 'error');
+  const [ever, setEver] = createSignal(false);
+  const running = () => props.bs.some((b) => b.status === 'running');
+  const label = () => {
+    const r = props.bs.filter((b) => b.verb === 'Read').length, o = props.bs.length - r, run = running();
+    const parts: string[] = [];
+    if (r) parts.push(`${run ? 'reading' : 'read'} ${r} ${r === 1 ? 'file' : 'files'}`);
+    if (o) parts.push(`${run ? 'searching' : 'searched'}${o > 1 ? ` ${o} times` : ''}`);
+    const t = parts.join(', ');
+    return t[0].toUpperCase() + t.slice(1);
+  };
   return (
-    <div class="steps" classList={{ open: open() || running(), err: failed() }}>
-      <button class="steps-h" onClick={() => setOpen(!open())}>
-        <span>{stepsSummary(props.items)}</span>
-        <Show when={running()}><i class="steps-dot" /></Show>
-        <span class="steps-chev"><Icon.down /></span>
+    <div class="tool tl-group tl-row" data-s={running() ? 'running' : 'done'} classList={{ open: open() }}>
+      <button class="tool-h" aria-expanded={open()} onClick={() => { setEver(true); setOpen(!open()); }}>
+        <span class="tl-node" data-s={running() ? 'running' : 'done'}><Show when={running()} fallback={<L.Check size={9} stroke-width={3.2} />}><i class="tl-ring" /></Show></span>
+        <span class="wc-tic"><L.TextSearch size={14} /></span>
+        <b>{label()}</b>
+        <span class="tool-sp" />
+        <span class="tool-chev"><Icon.down /></span>
       </button>
-      <Show when={open() || running()}>
-        <div class="steps-b">
-          <Index each={props.items}>{(b) => (
-            <Show when={b().kind === 'thought'} fallback={<Tool b={b() as any} root={props.root} />}>
-              <Thought text={(b() as any).text} ms={(b() as any).ms} live={false} />
-            </Show>)}</Index>
-        </div>
-      </Show>
+      <div class="collapse" classList={{ open: open() }}><div>
+        <Show when={ever()}><div class="tl-sub"><Index each={props.bs}>{(b) => <Tool b={b()} root={props.root} />}</Index></div></Show>
+      </div></div>
     </div>
   );
 }
 
-function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?: () => void; sid?: string; before?: string }) {
+type Row = { k: 't' | 'one' | 'grp'; b?: Block; bs?: ToolB[] };
+
+function Timeline(props: { items: Block[]; live: boolean; root?: string }) {
+  const rows = createMemo(() => {
+    const out: Row[] = []; let run: ToolB[] = [];
+    const flush = () => { if (run.length > 1) out.push({ k: 'grp', bs: run }); else if (run.length) out.push({ k: 'one', b: run[0] }); run = []; };
+    for (const b of props.items) {
+      if (isScan(b)) { run.push(b); continue; }
+      flush();
+      out.push(b.kind === 'thought' ? { k: 't', b } : { k: 'one', b });
+    }
+    flush();
+    return out;
+  });
+  return (
+    <div class="tl">
+      <Index each={rows()}>{(r) => (
+        <Switch>
+          <Match when={r().k === 't'}><Thought text={(r().b as any).text} ms={(r().b as any).ms} live={false} /></Match>
+          <Match when={r().k === 'grp'}><ScanGroup bs={r().bs!} root={props.root} /></Match>
+          <Match when={r().k === 'one'}><div class="tl-row"><Tool b={r().b as ToolB} root={props.root} /></div></Match>
+        </Switch>
+      )}</Index>
+    </div>
+  );
+}
+
+const clockMs = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
+/** the phrase for what the agent is doing right now, from the latest running tool */
+function nowDoing(bs: Block[]): { v: string; a: string; mono: boolean } {
+  const tools = bs.filter((b): b is ToolB => b.kind === 'tool');
+  const cur = [...tools].reverse().find((b) => b.status === 'running');
+  if (!cur) {
+    const l = bs[bs.length - 1];
+    return { v: l?.kind === 'text' ? 'Writing' : l?.kind === 'thought' ? 'Thinking' : 'Working', a: '', mono: false };
+  }
+  const arg = cur.arg || '';
+  if (cur.verb === 'Read') {
+    let n = 0; for (let i = tools.length - 1; i >= 0 && tools[i].verb === 'Read'; i--) n++;
+    return n > 1 ? { v: 'Reading', a: `${n} files`, mono: false } : { v: 'Reading', a: arg, mono: true };
+  }
+  const v = ({ Update: 'Editing', Write: 'Writing', Bash: 'Running', Search: 'Searching', List: 'Listing', Fetch: 'Fetching', 'Web Search': 'Searching the web', Agent: 'Delegating', 'Update Todos': 'Planning' } as Record<string, string>)[cur.verb] || cur.verb;
+  return { v, a: arg, mono: cur.verb !== 'Agent' && cur.verb !== 'Update Todos' };
+}
+
+/** the living line at the top of a turn: live while it works, a quiet summary once it is done */
+function TurnHead(props: { blocks: Block[]; steps: Block[]; live: boolean; since?: number; time?: { created?: number; completed?: number }; open: boolean; toggle: () => void }) {
+  const [now, setNow] = createSignal(Date.now());
+  const [frozen, setFrozen] = createSignal(0);
+  createEffect(() => {
+    if (!props.live) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    onCleanup(() => { clearInterval(id); setFrozen(Date.now() - (props.since || Date.now())); });
+  });
+  const elapsed = () => Math.max(0, now() - (props.since || now()));
+  // keep the last action on screen while the strip folds away
+  const [last, setLast] = createSignal({ v: 'Working', a: '', mono: false });
+  createEffect(() => { if (props.live) setLast(nowDoing(props.blocks)); });
+  const sum = createMemo(() => {
+    const d = bitsOf(props.steps);
+    const t = props.time; const ms = t?.completed && t.created ? t.completed - t.created : frozen();
+    const parts: string[] = [];
+    if (d.tools && ms >= 1000) parts.push(`Worked for ${secs(ms)}`);
+    else if (!d.tools && d.thought) parts.push(d.ms ? `Thought for ${secs(d.ms)}` : 'Reasoning');
+    parts.push(...d.bits);
+    if (!parts.length) return { text: '', failed: 0 };
+    parts[0] = parts[0][0].toUpperCase() + parts[0].slice(1);
+    return { text: parts.join(' · '), failed: d.failed };
+  });
+  return (
+    <>
+      <div class="collapse tl-livewrap" classList={{ open: props.live }} aria-hidden={!props.live}><div>
+        <div class="tl-live" role="status">
+          <i class="tl-dot" />
+          <span class="tl-verb"><b>{last().v}</b><Show when={last().a}><span classList={{ mono: last().mono }}>{last().a}</span></Show></span>
+          <span class="tl-time">{clockMs(elapsed())}</span>
+        </div>
+      </div></div>
+      <div class="collapse tl-sumwrap" classList={{ open: !props.live && !!sum().text }}><div>
+        <button class="tl-sum" classList={{ open: props.open }} aria-expanded={props.open} onClick={props.toggle} disabled={!props.steps.length}>
+          <span>{sum().text}</span>
+          <Show when={sum().failed}><em class="tl-fail">{sum().failed} failed</em></Show>
+          <Show when={props.steps.length}><span class="tool-chev"><Icon.down /></span></Show>
+        </button>
+      </div></div>
+    </>
+  );
+}
+
+/** a run of steps: mounted lazily, folds smoothly when the summary line is closed */
+function StepsBox(props: { items: Block[]; live: boolean; show: boolean; root?: string }) {
+  const [ever, setEver] = createSignal(props.show);
+  createEffect(() => { if (props.show) setEver(true); });
+  return (
+    <div class="collapse tl-box" classList={{ open: props.show }}><div>
+      <Show when={ever()}><Timeline items={props.items} live={props.live} root={props.root} /></Show>
+    </div></div>
+  );
+}
+
+function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?: () => void; sid?: string; before?: string; since?: number }) {
   const blocks = createMemo(() => blocksOf(props.m.content || [], props.live, props.m.id));
   // Claude Code style: a run of thoughts and tool calls folds into one summary line
   const groups = createMemo(() => {
@@ -258,22 +389,29 @@ function Assistant(props: { m: RawMessage; live: boolean; last: boolean; retry?:
   const tail = () => near(1) !== 'assistant';
   const aborted = () => /abort|interrupt/i.test(String(props.m.error?.name || '') + (props.m.error?.message || ''));
   const empty = () => !props.live && !blocks().length && (!props.m.error || aborted());
+  const steps = createMemo(() => blocks().filter((b) => b.kind === 'tool' || (b.kind === 'thought' && String((b as any).text || '').trim())));
+  // finished turns keep their steps folded behind the summary line; a live one shows them
+  const [open, setOpen] = createSignal(false);
+  const show = () => props.live || open();
+  const root = () => (props.sid ? state.sessions.find((x) => x.id === props.sid)?.location?.directory : undefined);
+  const narr = (gi: number) => !tail() || groups().slice(gi + 1).some((x) => x.kind === 'steps');
   return (
     <Show when={!empty() || (props.last && !aborted())} fallback={null}>
     <div class="turn" classList={{ streaming: props.live, mid: !tail() }}>
       <Show when={head() && props.m.model}>{(md) => (
-        <div class="turn-who"><ProvIcon p={md().providerID} m={md().id} /><span>{cleanName(state.models.find((x) => x.id === md().id && x.providerID === md().providerID)?.name || md().id)}</span></div>
+        <div class="turn-who"><ProvIcon p={md().providerID} m={md().id} /><span>{cleanName(state.models.find((x) => x.id === md().id && x.providerID === md().providerID)?.name || md().id)}</span><span class="tw-m">{provName(md().providerID)}{md().variant && md().variant !== 'default' ? ` · ${effortName(md().variant)}` : ''}</span></div>
       )}</Show>
       <Show when={empty()}><div class="err quiet">No response from the model.</div></Show>
+      <Show when={props.live || steps().length}>
+        <TurnHead blocks={blocks()} steps={steps()} live={props.live} since={props.since} time={props.m.time} open={open()} toggle={() => setOpen(!open())} />
+      </Show>
       {/* Index keeps each row mounted while the reply streams, so nothing flickers or resets */}
       <Index each={groups()}>
         {(g, gi) => (
           <Switch>
-            <Match when={g().kind === 'text'}><Markdown text={(g().items[0] as any).text} class="reply" /></Match>
+            <Match when={g().kind === 'text'}><Markdown text={props.sid && designOf(props.sid) ? boardLine((g().items[0] as any).text) : (g().items[0] as any).text} class={narr(gi) ? 'reply narr' : 'reply final'} /></Match>
             <Match when={g().kind === 'todos'}><TodoList items={(g().items[0] as any).items} /></Match>
-            <Match when={g().kind === 'steps'}>
-              <Steps items={g().items} live={props.live && gi === groups().length - 1} root={props.sid ? state.sessions.find((x) => x.id === props.sid)?.location?.directory : undefined} />
-            </Match>
+            <Match when={g().kind === 'steps'}><StepsBox items={g().items} live={props.live && gi === groups().length - 1} show={show()} root={root()} /></Match>
           </Switch>
         )}
       </Index>
@@ -311,19 +449,6 @@ function HookRow(props: { r: HookRun }) {
   );
 }
 
-export function LiveLine(props: { since: number; verb: string }) {
-  const [t, setT] = createSignal(Date.now());
-  const id = setInterval(() => setT(Date.now()), 1000);
-  onCleanup(() => clearInterval(id));
-  return (
-    <div class="live">
-      <Icon.spin />
-      <span class="verb">{props.verb}</span>
-      <span class="meta">{secs(t() - props.since)}</span>
-    </div>
-  );
-}
-
 // what the agent wants to do, in words: "Run a command", "Edit a file", ...
 const ACTIONS: Record<string, string> = {
   bash: 'Run a command', shell: 'Run a command', edit: 'Edit files', write: 'Write files', read: 'Read files',
@@ -331,17 +456,22 @@ const ACTIONS: Record<string, string> = {
 };
 function Ask(props: { sid: string; p: Permission }) {
   const what = () => ACTIONS[props.p.action] || props.p.action.replace(/[_.]/g, ' ');
-  const res = () => props.p.resources.filter((r) => r && r !== '*');
-  const pick = (d: 'once' | 'always' | 'reject') => answer(props.sid, props.p.id, d);
+  const res = () => (props.p.resources || []).filter(Boolean).map(r => r === '*' ? 'All resources (*)' : r);
+  const [pending, setPending] = createSignal(false);
+  const pick = async (d: 'once' | 'always' | 'reject') => {
+    if (pending()) return;
+    setPending(true);
+    try { await answer(props.sid, props.p.id, d); } finally { setPending(false); }
+  };
   return (
     <div class="ask" role="alertdialog" aria-label="Permission needed">
       <div class="ask-h"><Icon.shield /><b>{what()}?</b></div>
       <Show when={props.p.message}><div class="ask-m">{props.p.message}</div></Show>
       <Show when={res().length}><pre class="ask-r">{res().slice(0, 6).join('\n')}{res().length > 6 ? `\n… ${res().length - 6} more` : ''}</pre></Show>
       <div class="ask-b">
-        <button class="btn primary" onClick={() => pick('once')} ref={(el) => queueMicrotask(() => el.focus())}>Allow once</button>
-        <Show when={props.p.save?.length}><button class="btn" onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
-        <button class="btn" onClick={() => pick('reject')}>Deny</button>
+        <button class="btn primary" disabled={pending()} onClick={() => pick('once')}>Allow once</button>
+        <Show when={props.p.save?.length}><button class="btn" disabled={pending()} onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
+        <button class="btn" disabled={pending()} onClick={() => pick('reject')}>Deny</button>
       </div>
     </div>
   );
@@ -385,12 +515,15 @@ export function Chat(props: { sid: string }) {
     <>
     <div class="scroll" ref={(el) => { scroller = el; queueMicrotask(() => { ro.observe(el.firstElementChild!); el.scrollTop = el.scrollHeight; }); }} onScroll={onScroll}>
       <div class="column">
+        <Show when={loadState[props.sid] === "busy"}><div class="note" role="status">Loading conversation…</div></Show>
+        <Show when={loadState[props.sid] === "error"}><div class="note err" role="alert">Couldn’t load this conversation. <button class="btn" onClick={() => loadMessages(props.sid)}>Retry</button></div></Show>
         <Show when={!msgs().length}><SwarmCards sid={props.sid} /></Show>
         <Show when={off() > 0}><button class="more-earlier" onClick={more}>Show {Math.min(40, off())} earlier</button></Show>
         <For each={view()}>
           {(m, i) => (<>
             <Switch>
-              <Match when={m.type === 'user' || m.type === 'synthetic'}><div class="user">
+              <Match when={m.type === 'synthetic'}><details class="sys-note"><summary>{/moved to the background/.test(textOf(m)) ? 'Moved to the background' : (textOf(m).split(/[\n.]/)[0] || 'Note from the engine').slice(0, 90)}</summary><p>{textOf(m)}</p></details></Match>
+              <Match when={m.type === 'user'}><div class="user">
                 <Thumbs paths={(m.files || []).map((f) => decodeURIComponent((f.source?.uri || '').replace(/^file:\/\/\/?/, ''))).filter(isImage)} />
                 <Show when={m.files?.length}><div class="files"><For each={m.files}>{(f) => <span class="file"><FileIcon name={f.name || ''} size={13} />{f.name || 'file'}</span>}</For></div></Show>
                 <div class="bubble">{bubble(m)}</div>
@@ -400,7 +533,7 @@ export function Chat(props: { sid: string }) {
                   <Show when={checkpointFor(props.sid, m.id)}>{(cp) => (
                     <button class="act-btn" title="Restore files to before this message" onClick={async () => {
                       const dir = state.sessions.find((x) => x.id === props.sid)?.location?.directory;
-                      if (!dir || !confirm('Restore every file in this project to how it was before this message? Changes made after it are lost.')) return;
+                      if (!dir || !await ask('Restore project files?\n\nChanges made after this message will be lost.', {ok:'Restore', danger:true})) return;
                       try { const st = await restore(dir, cp()); dispatchEvent(new CustomEvent('oc:toast', { detail: st ? 'Restored · ' + st : 'Restored, nothing had changed' })); }
                       catch (e) { dispatchEvent(new CustomEvent('oc:toast', { detail: 'Could not restore: ' + e })); }
                     }}><Icon.retry /></button>
@@ -408,7 +541,7 @@ export function Chat(props: { sid: string }) {
                   <span class="msg-time">{clock(m.time?.created)}</span>
                 </div>
               </div></Match>
-              <Match when={m.type === 'assistant'}><Assistant m={m} live={!!live() && m.id === (state.liveMsg[props.sid] ?? lastAssistant())} last={m.id === lastAssistant()} retry={retry} sid={props.sid} before={prevUser(off() + i())} /></Match>
+              <Match when={m.type === 'assistant'}><Assistant m={m} live={!!live() && m.id === (state.liveMsg[props.sid] ?? lastAssistant())} last={m.id === lastAssistant()} retry={retry} sid={props.sid} before={prevUser(off() + i())} since={live()?.since} /></Match>
               <Match when={m.type === 'idle' && m.outcome === 'interrupted'}><div class="note">Interrupted</div></Match>
               <Match when={m.type === 'idle' && m.outcome === 'failed' && !(state.msgs[props.sid] || []).some((x: any) => x.type === 'assistant' && x.error && (x.error.message || x.error.name) === ((m as any).error?.message || (m as any).error?.name))}><div class="note err">{(m as any).error?.message || 'The turn failed.'}</div></Match>
               <Match when={m.type === 'compaction'}><Compacted m={m as any} /></Match>
@@ -419,7 +552,8 @@ export function Chat(props: { sid: string }) {
         </For>
         <For each={hookRuns[props.sid] || []}>{(r) => <HookRow r={r} />}</For>
         <For each={state.perms[props.sid] || []}>{(p) => <Ask sid={props.sid} p={p} />}</For>
-        <Show when={live() && !(state.perms[props.sid] || []).length}>{(_) => <LiveLine since={live()!.since} verb={live()!.verb} />}</Show>
+        <For each={state.forms[props.sid] || []}>{(f) => <Question f={f} />}</For>
+        <Show when={live() && !(state.perms[props.sid] || []).length && !(state.forms[props.sid] || []).length}>{(_) => <LiveStatus sid={props.sid} />}</Show>
       </div>
       <Show when={away()}><button class="jump" classList={{ live: !!live() }} aria-label="Jump to latest" title="Jump to latest" onClick={toBottom}><Icon.down /></button></Show>
     </div>

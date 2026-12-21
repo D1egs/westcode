@@ -10,6 +10,7 @@ import { COMMANDS } from './commands';
 const NO_AGENT = new Set(['perm', 'team', 'account', 'remember', 'memory']);
 
 import { invoke } from '@tauri-apps/api/core';
+import { TASTE } from './craft';
 
 // when each chat last got the note; it goes again after the chat is compacted,
 // because the summary replaces the message that carried it
@@ -68,14 +69,18 @@ export async function appPrefixFor(sid: string): Promise<string> {
   g[sid] = Date.now(); saveGiven(g);
   const dir = state.sessions.find((x) => x.id === sid)?.location?.directory;
   const proj = dir ? await invoke<string>('project_context', { root: dir }).catch(() => '') : '';
+  const { memoryText } = await import('./harness');
+  const remembered = memoryText(dir);
   const models = usable().map((m) => `${m.providerID}/${m.id} (${m.name})`).join(', ');
   return `<westcode-app>
 You are running inside WestCode, a desktop coding app.
 
 ${RULES}
 
+${TASTE}
+
 ${env(dir)}
-${proj ? `\nProject notes (follow any rules in them):\n${proj}\n` : ''}
+${remembered ? `\n${remembered}\n` : ''}${proj ? `\nProject notes (follow any rules in them):\n${proj}\n` : ''}
 Besides your normal tools you can control the app itself by writing a fenced block with the language "westcode" holding one JSON object. The app runs it when your reply ends. Use it only when it helps; never explain the block, just write it.
 
 Actions:
@@ -86,7 +91,7 @@ Actions:
 - {"action":"command","name":"...","arg":"..."}  Run an app command: ${COMMANDS.filter((c) => c.local && c.n !== 'swarm' && !NO_AGENT.has(c.n)).map((c) => c.n).join(', ')}
 - {"action":"artifact","title":"...","html":"<!doctype html>..."}  Show a self-contained HTML page (app, chart, game, mockup) in the artifact panel.
 - {"action":"todos","items":[{"text":"...","status":"pending|in_progress|completed"}]}  Show your task list. For any task with 3 or more steps, write it at the start, then write it again with updated statuses as you finish steps (exactly one in_progress). The app pins the newest list above the message box.
-- {"action":"remember","text":"..."}  Save a short, lasting fact about the user or their project to their memory (preferences, stack, names, decisions). Only things worth knowing in future chats; never secrets or passwords. Don't announce it.
+- {"action":"remember","scope":"project|user","text":"..."}  Save a short, lasting fact to memory: scope project for facts about this codebase (commands, conventions, decisions), user for facts about the person (preferences, stack, names, decisions). Only things worth knowing in future chats; never secrets or passwords. Don't announce it.
 
 Interactive pieces inside your reply (use them when they make an answer easier to use than plain text):
 - A fenced block with the language "ui" holding JSON makes a live widget: {"title":"...","items":[...],"submit":"Send"}. Items: {"type":"button","label":"...","say":"text put in the message box"}, {"type":"copy","label":"...","text":"command or snippet"}, {"type":"select","id":"x","label":"...","options":["a","b"]}, {"type":"slider","id":"x","label":"...","min":0,"max":100,"value":50,"unit":"px"}, {"type":"toggle","id":"x","label":"..."}, {"type":"text","text":"..."}, {"type":"preview","label":"...","html":"<div>...</div>"}. "submit" sends the chosen values back to you. Good for: choosing between options, commands to copy, settings to tune, quick follow-up buttons.
@@ -150,7 +155,11 @@ export async function runActions(sid: string, m: api.RawMessage) {
       else if (a.action === 'wallpaper' && WALLPAPERS.some((w) => w.id === a.id)) setPref('wallpaper', a.id);
       // permission and safety settings stay the user's: the agent may not change them
       else if (a.action === 'command' && !NO_AGENT.has(String(a.name))) COMMANDS.find((c) => c.n === a.name && c.local)?.local!(String(a.arg || ''));
-      else if (a.action === 'remember' && a.text) await (window as any).OllieCodeAccount?.remember?.(String(a.text).slice(0, 400));
+      else if (a.action === 'remember' && a.text) {
+        const { learn } = await import('./harness');
+        const dir = state.sessions.find((x) => x.id === sid)?.location?.directory;
+        learn(String(a.text), a.scope === 'project' ? dir : undefined);
+      }
       else if (a.action === 'artifact') dispatchEvent(new CustomEvent('oc:artifact', { detail: { title: String(a.title || 'Artifact'), html: String(a.html || '') } }));
     } catch (e) { console.warn('app action failed', a, e); }
   }

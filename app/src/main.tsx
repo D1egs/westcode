@@ -1,5 +1,5 @@
 ﻿import { render } from 'solid-js/web';
-import { createSignal, onMount, Show, lazy, Suspense, ErrorBoundary, type JSX, onCleanup } from 'solid-js';
+import { createSignal, onMount, Show, lazy, Suspense, ErrorBoundary, type JSX, onCleanup, createEffect } from 'solid-js';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { state, start, open, error, clearError, titleOf, back, forward, currentModel } from './store';
@@ -18,8 +18,11 @@ import { initUpdates } from './updates';
 import { startWallpaper, loadMedia } from './wallpaper';
 import type { LooksTab } from './Looks';
 import { ArtifactPanel, autoOpen } from './Artifact';
+import { DesignHome, DesignCanvas } from './DesignCanvas';
+import { designing, setDesigning, designOf, collect } from './design';
+import { WorkBadge } from './HarnessUI';
 import { setActions } from './Search';
-import { panel, setPanel, togglePanel, cover, termOpen, toggleTerm, type LbItem } from './ui';
+import { panel, setPanel, togglePanel, cover, termOpen, toggleTerm, toast, isErrorText, type LbItem } from './ui';
 import { textOf } from './extras';
 import { Bot as BotIc, ListChecks, FolderTree, Globe as GlobeIc, SquareTerminal as TermIc, PanelRight } from 'lucide-solid';
 import './ui-system.css';
@@ -109,6 +112,9 @@ import './refine.css';
 import './looks.css';
 import './swarm.css';
 import './codex.css';
+import './polish.css';
+import './v2.css';
+import { VoiceCall, toggleCall } from './VoiceCall';
 import './skillsBoot';
 
 const win = getCurrentWindow();
@@ -122,12 +128,13 @@ function TitleBar(props: { side: boolean; onSide: () => void }) {
       </Show>
       <span class="tb-title" data-tauri-drag-region>{title() || 'New chat'}</span>
       <div class="tb-tools">
+        <WorkBadge />
         <button class="tb-btn" classList={{ on: panel() === 'summary' }} aria-label="Summary" title="Summary" onClick={() => togglePanel('summary')}><ListChecks size={15} /></button>
         <button class="tb-btn" classList={{ on: panel() === 'agents' }} aria-label="Subagents" title="Subagents" onClick={() => togglePanel('agents')}><BotIc size={15} /></button>
         <button class="tb-btn" classList={{ on: termOpen() }} aria-label="Terminal" title="Terminal (Ctrl+`)" onClick={toggleTerm}><TermIc size={15} /></button>
         <button class="tb-btn" classList={{ on: panel() === 'files' }} aria-label="Files" title="Files (Ctrl+Shift+E)" onClick={() => togglePanel('files')}><FolderTree size={15} /></button>
         <button class="tb-btn" classList={{ on: panel() === 'browser' }} aria-label="Browser" title="Browser (Ctrl+Shift+O)" onClick={() => togglePanel('browser')}><GlobeIc size={15} /></button>
-        <button class="tb-btn" classList={{ on: !!panel() }} aria-label="Side pane" title="Side pane (Ctrl+Alt+B)" onClick={() => { const p = panel(); setPanel(p ? null : 'launch'); localStorage.setItem('oc:panel', ''); }}><PanelRight size={15} /></button>
+        <button class="tb-btn" classList={{ on: panel() === 'launch' }} aria-label="Side pane" title="Side pane (Ctrl+Alt+B)" onClick={() => { const p = panel(); setPanel(p ? null : 'launch'); localStorage.setItem('oc:panel', ''); }}><PanelRight size={15} /></button>
       </div>
       <div class="wincontrols">
         <button aria-label="Minimize" onClick={() => win.minimize()}><Icon.min /></button>
@@ -166,17 +173,19 @@ function App() {
   const [keys, setKeys] = createSignal(false);
   const [lb, setLb] = createSignal<{ items: LbItem[]; index: number } | null>(null);
   setActions(() => [
-    { title: 'New chat', hint: 'Ctrl N', run: () => { setSettings(null); setLooks(null); open(null); } },
+    { title: 'New chat', hint: 'Ctrl N', run: () => { setSettings(null); setLooks(null); setDesigning(false); open(null); } },
+    { title: 'West Design', run: () => { setSettings(null); setLooks(null); setLib(false); open(null); setDesigning(true); } },
+    { title: 'Background work', run: () => setPanel('tasks') },
     { title: 'Toggle sidebar', hint: 'Ctrl B', run: toggle },
     { title: 'Files panel', hint: 'Ctrl ⇧ E', run: () => togglePanel('files') },
     { title: 'Browser panel', hint: 'Ctrl ⇧ O', run: () => togglePanel('browser') },
     { title: 'Terminal', hint: 'Ctrl `', run: toggleTerm },
-    { title: 'Copy conversation as Markdown', run: () => { if (state.active) { navigator.clipboard.writeText(chatMarkdown(state.active)); setToastMsg('Conversation copied'); } } },
+    { title: 'Copy conversation as Markdown', run: () => { if (state.active) { navigator.clipboard.writeText(chatMarkdown(state.active)); toast('Conversation copied'); } } },
     { title: 'Keyboard shortcuts', hint: 'Ctrl /', run: () => setKeys(true) },
     { title: 'Looks: themes', hint: 'Ctrl ⇧ K', run: () => setLooks('themes') },
     { title: 'Looks: wallpapers', run: () => setLooks('wallpapers') },
     { title: 'Looks: fonts', run: () => setLooks('fonts') },
-    ...(['general', 'appearance', 'models', 'agent', 'instructions', 'accounts', 'pets', 'keyboard', 'usage', 'mcp', 'about'] as Tab[]).map((t) => ({ title: 'Settings: ' + t[0].toUpperCase() + t.slice(1), run: () => setSettings(t) })),
+    ...(['general', 'appearance', 'models', 'agent', 'instructions', 'memory', 'accounts', 'pets', 'keyboard', 'usage', 'mcp', 'about'] as Tab[]).map((t) => ({ title: 'Settings: ' + t[0].toUpperCase() + t.slice(1), run: () => setSettings(t) })),
     { title: 'Show or hide pet', hint: 'Ctrl ⇧ Y', run: () => window.OllieCodePet?.toggle() },
   ]);
   const [turnToast, setTurnToast] = createSignal<{ sid: string; text: string } | null>(null);
@@ -187,7 +196,7 @@ function App() {
     start();
     loadPets();
     loadAccount();
-    onTurnDone((sid) => { if (sid === state.active) confetti(); const last = [...(state.msgs[sid] || [])].reverse().find((m) => m.type === 'assistant'); if (last) { runActions(sid, last); if (sid === state.active) autoOpen((last.content || []).filter((p: any) => p.type === 'text').map((p: any) => p.text).join('\n')); } });
+    onTurnDone((sid) => { if (sid === state.active) confetti(); const last = [...(state.msgs[sid] || [])].reverse().find((m) => m.type === 'assistant'); if (last) { runActions(sid, last); if (designOf(sid)) collect(sid, last); else if (sid === state.active) autoOpen((last.content || []).filter((p: any) => p.type === 'text').map((p: any) => p.text).join('\n')); } });
     loadMedia();
     initMake();
     initUpdates();
@@ -195,7 +204,14 @@ function App() {
     mountWidgets();
     addEventListener('oc:settings', (e) => setSettings(((e as CustomEvent).detail as Tab) || 'general'));
     addEventListener('oc:review', (e) => setReviewAt((e as CustomEvent).detail));
-    addEventListener('oc:toast', (e) => setToastMsg(String((e as CustomEvent).detail)));
+    // info toasts clear themselves quickly; errors stay a little longer so they can be read
+    let toastTimer = 0, errTimer = 0;
+    createEffect(() => { const e = error(); clearTimeout(errTimer); if (e) errTimer = window.setTimeout(() => { if (error() === e) clearError(); }, 10000); });
+    addEventListener('oc:toast', (e) => {
+      const text = String((e as CustomEvent).detail);
+      setToastMsg(text); clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => setToastMsg((x) => (x === text ? '' : x)), isErrorText(text) ? 9000 : 4000);
+    });
     addEventListener('oc:turn-failed', (e) => { const d = (e as CustomEvent).detail; setTurnToast(d); setTimeout(() => setTurnToast((x) => (x === d ? null : x)), 12000); });
     addEventListener('oc:library', () => { setSettings(null); setLooks(null); setLib(true); });
     addEventListener('oc:looks', (e) => { setSettings(null); setLib(false); setLooks(((e as CustomEvent).detail as LooksTab) || 'themes'); });
@@ -204,6 +220,7 @@ function App() {
     addEventListener('oc:browse', (e) => { const u = String((e as CustomEvent).detail); setPanel('browser'); import('./Browser').then((m) => m.browse(u)); });
     onTurnDone(() => dispatchEvent(new Event('oc:files-changed')));
     document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.code === 'Space') { e.preventDefault(); toggleCall(); return; }
       if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); e.key === 'ArrowLeft' ? back() : forward(); return; }
       if (!e.ctrlKey) return;
       if (e.key === '`' || e.code === 'Backquote') { e.preventDefault(); toggleTerm(); return; }
@@ -248,26 +265,27 @@ function App() {
   };
 
   return (
-    <div class="app" onClick={onClick}>
+    <div class="app" classList={{ "no-side": !side() || page(), working: Object.values(state.live).some(Boolean) }} onClick={onClick}>
+      <VoiceCall />
       <Show when={side() && !page()}>
         <Sidebar onSettings={(t) => setSettings((t as Tab) || 'general')} onSearch={() => setSearch('')} onHide={toggle} />
       </Show>
       <div class="column-main">
         <TitleBar side={side() && !page()} onSide={() => { if (page()) { setSettings(null); setLooks(null); setLib(false); } else toggle(); }} />
-        <div class="body">
+        <div class="body" classList={{ 'has-design': !page() && !!designOf(state.active) }}>
           <Show when={settings()}>{(t) => <Safe name="Settings"><Covered /><Settings tab={t()} onClose={() => setSettings(null)} /></Safe>}</Show>
           <Show when={lib()}><Safe name="Library"><Covered /><Library onClose={() => setLib(false)} /></Safe></Show>
           <Show when={looks()}>{(t) => <Safe name="Looks"><Covered /><Looks tab={t()} onClose={() => setLooks(null)} /></Safe>}</Show>
           <main class="main" ref={main} classList={{ behind: page() }} aria-hidden={page() ? 'true' : undefined}>
             <Safe name="the chat"><Show when={state.active} keyed fallback={
-              <div class="home"><HomeTitle /><Composer /><HomeContext /></div>
+              <Show when={designing()} fallback={<div class="home"><HomeTitle /><Composer /><HomeContext /></div>}><DesignHome /></Show>
             }>
               {(sid) => (<><Chat sid={sid} /><div class="dock"><Composer /></div></>)}
             </Show></Safe>
-            <Show when={error()}><div class="toast" onClick={clearError}>{error()}</div></Show>
+            <Show when={error()}><div class="toast" role="alert" title="Click to dismiss" onClick={clearError}>{error()}</div></Show>
             <Show when={termOpen() && !page()}><Safe name="Terminal"><TerminalPanel onClose={toggleTerm} /></Safe></Show>
           </main>
-          <Show when={!page()}><ArtifactPanel /></Show>
+          <Show when={!page() && designOf(state.active) ? state.active : null} keyed fallback={<Show when={!page()}><ArtifactPanel /></Show>}>{(sid) => <Safe name="West Design"><DesignCanvas sid={sid} /></Safe>}</Show>
           <Show when={!page() && panel() === 'files'}><Safe name="Files"><FilesPanel /></Safe></Show>
           <Show when={!page() && panel() === 'browser'}><Safe name="Browser"><BrowserPanel /></Safe></Show>
           <Show when={!page() && panel() === 'launch'}><Safe name="Side pane"><Launcher /></Safe></Show>
@@ -276,7 +294,7 @@ function App() {
           <Show when={!page() && panel() === 'agents'}><Safe name="Subagents"><AgentsPanel /></Safe></Show>
           <Show when={!page() && panel() === 'tasks'}><Safe name="Background tasks"><Tasks /></Safe></Show>
           <Show when={reviewAt()} keyed>{(r) => <Safe name="Review"><Covered /><Review sid={r.sid} file={r.file} onClose={() => setReviewAt(null)} /></Safe>}</Show>
-          <Show when={toastMsg()}><div class="toast" onClick={() => setToastMsg('')}>{toastMsg()}</div></Show>
+          <Show when={toastMsg()}><div class="toast" classList={{ info: !isErrorText(toastMsg()) }} role={isErrorText(toastMsg()) ? 'alert' : 'status'} title="Click to dismiss" onClick={() => setToastMsg('')}>{toastMsg()}</div></Show>
           <Show when={turnToast()} keyed>{(t) => (
             <div class="toast turn-toast" role="status">
               <Icon.warn /><span>{t.text}</span>

@@ -20,7 +20,7 @@ export class Scene {
   t = Math.random() * 40;
   mouse = [0, 0]; target = [0, 0]; ma = 0; maTarget = 0; lastMove = 0;
   constructor(public c: HTMLCanvasElement, public mode: number) {
-    const gl = c.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    const gl = c.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
     const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
@@ -135,8 +135,10 @@ export function startWallpaper(host: HTMLElement) {
     else if (!cssRaf) cssRaf = requestAnimationFrame(() => { cssRaf = 0; layer.style.setProperty('--mx', mx.toFixed(4)); layer.style.setProperty('--my', my.toFixed(4)); });
   }, { passive: true });
   const media = () => layer.querySelector('video');
-  addEventListener('focus', () => { wake(); if (!prefs.lightweight) media()?.play().catch(() => {}); });
-  addEventListener('blur', () => { if (prefs.pauseUnfocused) media()?.pause(); });
+  const syncFocus = () => document.documentElement.classList.toggle('unfocused', !document.hasFocus());
+  syncFocus();
+  addEventListener('focus', () => { syncFocus(); wake(); if (!prefs.lightweight) media()?.play().catch(() => {}); });
+  addEventListener('blur', () => { syncFocus(); if (prefs.pauseUnfocused) media()?.pause(); });
   // hidden for 20 s: give the GPU context back; rebuild when seen again
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); setTimeout(() => { if (document.hidden && Date.now() - hiddenAt >= 19900 && scene) { stop(); released = true; } }, 20000); }
@@ -151,12 +153,13 @@ export function startWallpaper(host: HTMLElement) {
 /* ---------- thumbnails for the Looks page: one shared canvas, copied into tiles ---------- */
 let thumb: Scene | null = null;
 const thumbCanvas = document.createElement('canvas');
+export function destroyThumb() { thumb?.destroy(); thumb = null; }
 export function drawThumb(id: string, into: HTMLCanvasElement, dt = 0, themeId?: string) {
   const mode = MODE[id]; if (mode === undefined) return;
   try {
     if (!thumb) thumb = new Scene(thumbCanvas, mode);
     thumb.mode = mode;
-    thumbCanvas.width = into.width; thumbCanvas.height = into.height;
+    if (thumbCanvas.width !== into.width) thumbCanvas.width = into.width; if (thumbCanvas.height !== into.height) thumbCanvas.height = into.height;
     thumb.frame(dt, themeId);
     into.getContext('2d')?.drawImage(thumbCanvas, 0, 0);
   } catch { /* no webgl: tile stays plain */ }

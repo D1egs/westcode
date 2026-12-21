@@ -51,11 +51,23 @@ html[data-ocm-lite] .ocm-pet-img{animation:none!important}
 .ocm-pet-imgw{height:var(--ph,220px)!important;width:calc(var(--ph,220px) * .9)!important}
 .ocm-pet-img{height:var(--ph,220px)!important;max-width:none!important}
 /* ---- speech bubble: typing dots on top, the message under it ---- */
-.ocm-pet-say{position:fixed;left:0;bottom:0;z-index:61;max-width:280px;min-width:120px;padding:8px 11px 9px;border-radius:14px;background:rgba(20,21,26,.94);color:#eef0f5;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none;will-change:transform}
+.ocm-pet-say{position:fixed;left:0;bottom:0;z-index:61;max-width:232px;pointer-events:none;will-change:transform;--sb:var(--raised,#1d1e22);--st:var(--text,#eef0f5)}
 .ocm-pet-say[hidden]{display:none}
-.ocm-pet-say::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg);box-shadow:inset -1px -1px 0 rgba(255,255,255,.06)}
-.ocm-pet-say b{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.7;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ocm-pet-say p{margin:0;max-height:5.8em;overflow:hidden;word-break:break-word}
+.ocm-pet-say .say{position:relative;display:flex;align-items:center;gap:8px;width:fit-content;margin:0 auto;padding:7px 12px;border-radius:15px;background:var(--sb);color:var(--st);font:500 12.5px/1.4 var(--ui,system-ui,"Segoe UI",sans-serif);filter:drop-shadow(0 0 .5px color-mix(in srgb,var(--st) 55%,transparent)) drop-shadow(0 4px 10px rgb(0 0 0/.22));transform-origin:var(--tx,50%) calc(100% + 10px);animation:ocm-say .38s cubic-bezier(.3,1.5,.5,1) both}
+.ocm-pet-say .say span{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.ocm-pet-say[data-mode="busy"] .say span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a thought trails off in two dots; words have a tail */
+.ocm-pet-say .say::before,.ocm-pet-say .say::after{content:"";position:absolute;left:var(--tx,50%);background:var(--sb);border-radius:50%}
+.ocm-pet-say .say::before{width:7px;height:7px;bottom:-5px;margin-left:-1px}
+.ocm-pet-say .say::after{width:4px;height:4px;bottom:-10px;margin-left:2px}
+.ocm-pet-say:not([data-mode="busy"]) .say::before{width:12px;height:9px;bottom:-7px;margin-left:-6px;border-radius:0;clip-path:path("M0 0H12C8.5 1.5 7 5 6 9C5 5 3.500 1.500 0 0Z")}
+.ocm-pet-say:not([data-mode="busy"]) .say::after{display:none}
+.ocm-pet-say[data-mode="ask"]{--sb:var(--text,#eef0f5);--st:var(--bg,#111)}
+.ocm-pet-say i{display:none;gap:3px;flex:none}.ocm-pet-say[data-mode="busy"] i{display:flex}
+.ocm-pet-say s{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:ocm-dot 1.2s infinite}.ocm-pet-say s:nth-child(2){animation-delay:.16s}.ocm-pet-say s:nth-child(3){animation-delay:.32s}
+@keyframes ocm-dot{30%{opacity:1;transform:translateY(-2px)}60%{opacity:.35;transform:none}}
+@keyframes ocm-say{from{opacity:0;transform:scale(.7) translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.ocm-pet-say .say,.ocm-pet-say s{animation:none}}
 /* ---- pet studio ---- */
 .ocm-petmk form.ps{width:min(860px,94vw);gap:14px;padding:18px 20px}
 .ps-body{display:grid;grid-template-columns:44px 1fr 240px;gap:14px;align-items:start}

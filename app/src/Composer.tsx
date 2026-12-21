@@ -1,11 +1,17 @@
 import { Dynamic } from 'solid-js/web';
-﻿import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+﻿import { createEffect, untrack, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { ArtifactsButton } from './Artifact';
 import { ask } from './dialog';
-import { Queue, ContextMeter, PinnedTodos } from './AgentBits';
+import { Queue } from './AgentBits';
+import { ContextMeter, TaskList } from './HarnessUI';
+import { ModelPicker } from './ModelPicker';
+export { ProvIcon, cleanName } from './ModelPicker';
 import { Picker, type Item } from './Picker';
-import { Zap, ChevronRight, RotateCcw, Mic, ImagePlus } from 'lucide-solid';
-import { state, send, stop, currentModel, pickModel, loadModels, agentNow, pickAgent, teamNote } from './store';
+import { Mic, ImagePlus, Plus, Paperclip } from 'lucide-solid';
+import { Pop } from './Sidebar';
+import { startCall, callOpen } from './VoiceCall';
+import { AudioLines } from 'lucide-solid';
+import { state, send, stop, agentNow, pickAgent } from './store';
 import { COMMANDS, parse, type Cmd } from './commands';
 import { cmdIcon } from './cmdIcons';
 import { setPref } from './prefs';
@@ -19,99 +25,11 @@ import { isImage, openLightbox, preview } from './ui';
 
 const hue = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
-const EFFORT_NAME: Record<string, string> = { none: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
-const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-function EffortSlider() {
-  const [open, setOpen] = createSignal(false);
-  const cur = () => currentModel();
-  const steps = createMemo(() => {
-    const c = cur(); const m = c && state.models.find((x) => x.id === c.id && x.providerID === c.providerID);
-    const v = (m?.variants || []).map((x) => x.id);
-    return v.sort((a, b) => (EFFORT_ORDER.indexOf(a) + 99) % 99 - (EFFORT_ORDER.indexOf(b) + 99) % 99);
-  });
-  const all = () => ['', ...steps()];
-  const idx = () => Math.max(0, all().indexOf(cur()?.variant || ''));
-  const name = (v: string) => (v ? EFFORT_NAME[v] || v[0].toUpperCase() + v.slice(1) : 'Default');
-  const set = (i: number) => { const c = cur(); if (!c) return; const v = all()[Math.max(0, Math.min(all().length - 1, i))]; pickModel({ id: c.id, providerID: c.providerID, ...(v ? { variant: v } : {}) }); };
-  let track!: HTMLDivElement;
-  const drag = (e: PointerEvent) => {
-    const r = track.getBoundingClientRect();
-    const go = (x: number) => set(Math.round(((x - r.left) / r.width) * (all().length - 1)));
-    go(e.clientX);
-    const mv = (ev: PointerEvent) => go(ev.clientX);
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  };
-  const modelName = () => { const c = cur(); return c ? cleanName(state.models.find((x) => x.id === c.id && x.providerID === c.providerID)?.name || c.id) : ''; };
-  const pct = () => (all().length > 1 ? (idx() / (all().length - 1)) * 100 : 0);
-  return (
-    <Show when={steps().length}>
-      <div class="picker effort">
-        <button class="chip effort-chip" onClick={() => setOpen(!open())} title="Thinking effort">
-          <span class="eff-bars">{[0, 1, 2, 3].map((i) => <i classList={{ on: pct() >= i * 33 - 1 && idx() > 0 }} />)}</span>{name(all()[idx()])}
-        </button>
-        <Show when={open()}>
-          <div class="eff-pop" data-lv={Math.round(pct() / 100 * 4)} style={{ '--t': String(pct() / 100) }} onKeyDown={(e) => { if (e.key === 'ArrowRight') set(idx() + 1); if (e.key === 'ArrowLeft') set(idx() - 1); if (e.key === 'Escape') setOpen(false); }} tabindex="0" ref={(el) => setTimeout(() => el.focus())} onFocusOut={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
-            <div class="eff-top">
-              <span class="eff-side"><Zap size={15} /></span>
-              <div class="eff-mid">
-                <b class="eff-name">{name(all()[idx()])}</b>
-                <button class="eff-model" onClick={() => { setOpen(false); dispatchEvent(new CustomEvent('oc:model')); }}>{modelName()}<ChevronRight size={13} /></button>
-              </div>
-              <button class="eff-side eff-reset" title="Reset to default" onClick={() => set(0)}><RotateCcw size={15} /></button>
-            </div>
-            <div class="eff-track" ref={track} onPointerDown={drag}>
-              <div class="eff-fill" style={{ width: `calc(${pct()}% * (100% - 34px) / 100% + 34px)` }} />
-              <For each={all()}>{(_, i) => <span class="eff-tick" classList={{ on: i() <= idx() }} style={{ left: `calc(17px + ${(i() / Math.max(1, all().length - 1))} * (100% - 34px))` }} />}</For>
-              <div class="eff-thumb" style={{ left: `calc(17px + ${pct() / 100} * (100% - 34px))` }} />
-            </div>
-          </div>
-        </Show>
-      </div>
-    </Show>
-  );
-}
-
-function ModelPicker() {
-  const [open, setOpen] = createSignal(false);
-  const cur = () => currentModel();
-  const label = () => { const c = cur(); return c ? cleanName(state.models.find((m) => m.id === c.id && m.providerID === c.providerID)?.name || c.id) : 'Model'; };
-  const items = createMemo((): Item[] => state.models.map((m) => ({
-    id: `${m.providerID}/${m.id}`, label: cleanName(m.name), group: provName(m.providerID), lead: () => <ProvIcon p={m.providerID} m={m.id} />,
-  })));
-  let chipEl!: HTMLButtonElement;
-  const [down, setDown] = createSignal(false);
-  const openIt = () => { if (!state.models.length) loadModels(1); setDown((chipEl?.getBoundingClientRect().top ?? 999) < 440); setOpen(true); };
-  onMount(() => addEventListener('oc:model', openIt));
-  onCleanup(() => removeEventListener('oc:model', openIt));
-  return (
-    <div class="picker">
-      <button class="chip model-chip" ref={chipEl} onClick={() => (open() ? setOpen(false) : openIt())}><Show when={cur()}>{(c) => <ProvIcon p={c().providerID} m={c().id} />}</Show>{label()}<Icon.down /></button>
-      <Show when={open()}>
-        <Picker class={(down() ? 'pk-down' : 'pk-up') + ' model-pk'} items={items()} value={cur() ? `${cur()!.providerID}/${cur()!.id}` : ''} recent="model" placeholder={`Search ${state.models.length} models`}
-          empty={state.models.length ? 'No model matches' : 'Loading models…'}
-          onPick={(id) => { const [p, ...r] = id.split('/'); pickModel({ providerID: p, id: r.join('/') }); setOpen(false); }} onClose={() => setOpen(false)} />
-      </Show>
-    </div>
-  );
-}
-
-const PROV_IC: Record<string, string> = { freebuff: 'freebuff', opencode: 'opencode', qoder: 'qoder', openrouter: 'openrouter', anthropic: 'anthropic', openai: 'openai', google: 'google', gemini: 'google', deepseek: 'deepseek', unorouter: 'unorouter' };
-/** the provider's own site icon, or its initial on a tile */
-export function ProvIcon(props: { p: string; m?: string }) {
-  const key = () => PROV_IC[props.p.replace(/[-_]live$/, '').toLowerCase()];
-  return <Show when={key()} fallback={<span class="prov-ic fb">{provName(props.p)[0]}</span>}><img class="prov-ic" src={`/prov/${key()}.png`} alt="" /></Show>;
-}
-const PROV: Record<string, string> = { opencode: 'OpenCode', freebuff: 'Freebuff', qoder: 'Qoder', 'unorouter-live': 'UnoRouter', openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google' };
-const provName = (p: string) => PROV[p] || p.replace(/[-_]live$/, '').replace(/(^|[-_])(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase());
-// the provider is already the group: drop "(Freebuff)" and a trailing "Free" from names
-export const cleanName = (n: string) => n.replace(/\s*\((?:freebuff|free)\)\s*$/i, '').replace(/\s+free$/i, '').trim() || n;
-
 export const PERM_MODES = [
-  { id: 'manual', name: 'Ask first', note: 'Ask before every edit and command', color: '#a1a1aa' },
-  { id: 'edits', name: 'Accept edits', note: 'Edit files freely, ask before commands', color: '#5fb7ff' },
-  { id: 'auto', name: 'Auto', note: 'Do everything, ask only for risky commands', color: '#4fe0a8' },
-  { id: 'bypass', name: 'Bypass', note: 'Never ask. Use with care', color: '#ff5d6c' },
+  { id: 'manual', name: 'Ask first', note: 'Ask before every edit and command', color: 'var(--dim)' },
+  { id: 'edits', name: 'Accept edits', note: 'Edit files freely, ask before commands', color: 'var(--info)' },
+  { id: 'auto', name: 'Auto', note: 'Do everything, ask only for risky commands', color: 'var(--ok)' },
+  { id: 'bypass', name: 'Bypass', note: 'Never ask. Use with care', color: 'var(--bad)' },
 ] as const;
 type PermId = (typeof PERM_MODES)[number]['id'];
 
@@ -130,7 +48,7 @@ function PermChip() {
   const items: Item[] = PERM_MODES.map((m, i) => ({ id: m.id, label: m.name, hint: String(i + 1), lead: () => <i class="pk-dot" style={{ '--c': m.color }} /> }));
   return (
     <div class="picker">
-      <button class="chip perm" style={{ '--c': cur().color }} title={`${cur().note} (Shift+Tab to change)`} onClick={() => setMenu(!menu())}>
+      <button data-pop-toggle class="chip perm" style={{ '--c': cur().color }} title={`${cur().note} (Shift+Tab to change)`} onClick={() => setMenu(!menu())}>
         <i class="perm-dot" />{cur().name}
       </button>
       <Show when={menu()}>
@@ -140,7 +58,17 @@ function PermChip() {
   );
 }
 
+// Drafts stay in memory and never cross project boundaries.
+type Draft = { text: string; files: string[] };
+const drafts = new Map<string, Draft>();
+addEventListener('oc:forget-draft', e => drafts.delete((e as CustomEvent).detail));
+function saveDraft(key: string, value: Draft) {
+  drafts.delete(key);
+  if (value.text || value.files.length) drafts.set(key, value);
+  if (drafts.size > 64) drafts.delete(drafts.keys().next().value!);
+}
 export function Composer() {
+  const [addMenu, setAddMenu] = createSignal(false);
   const [text, setText] = createSignal('');
   const [files, setFiles] = createSignal<string[]>([]);
   const [drop, setDrop] = createSignal(false);
@@ -154,16 +82,17 @@ export function Composer() {
   const watchAt = () => {
     const before = ta.value.slice(0, ta.selectionStart);
     const m = /(?:^|\s)@([^\s@]*)$/.exec(before);
-    if (!m || !state.project) { setAt(null); return; }
+    ++seek;
+    if (!m || !root()) { setAt(null); return; }
     setAt(m[1]);
-    const n = ++seek;
-    setTimeout(async () => { if (n !== seek) return; const r = await invoke<string[]>('list_files', { root: state.project, q: m[1] }).catch(() => []); if (n === seek) setFound(r); }, 90);
+    const n = seek;
+    setTimeout(async () => { if (n !== seek) return; const r = await invoke<string[]>('list_files', { root: root(), q: m[1] }).catch(() => []); if (n === seek) setFound(r); }, 90);
   };
   const mention = (rel: string) => {
     const pos = ta.selectionStart, before = ta.value.slice(0, pos), after = ta.value.slice(pos);
     const start = before.lastIndexOf('@');
     put(before.slice(0, start) + '@' + rel + ' ' + after);
-    add([state.project.replace(/[\\/]$/, '') + '/' + rel]);
+    add([root().replace(/[\\/]$/, '') + '/' + rel]);
     setAt(null);
   };
   const [thumbMap, setThumbMap] = createSignal<Record<string, string>>({});
@@ -171,21 +100,41 @@ export function Composer() {
   let ta!: HTMLTextAreaElement;
   const live = () => (state.active ? state.live[state.active] : undefined);
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 280) + 'px'; };
+  const root = () => state.sessions.find(x => x.id === state.active)?.location?.directory || state.project || state.sessions[0]?.location?.directory || '';
+  const draftKey = () => state.active || 'new:' + state.project;
+  let current = '';
+  const stash = () => { if (current) saveDraft(current, { text: text(), files: files() }); };
+  createEffect(() => {
+    const key = draftKey();
+    untrack(() => {
+      if (key === current) return;
+      stash();
+      current = key;
+      const d = drafts.get(key);
+      setText(d?.text || ''); setFiles(d?.files || []); setThumbMap({});
+      ++seek; setAt(null); setFound([]);
+      queueMicrotask(fit);
+    });
+  });
   const add = (paths: string[]) => {
     setFiles((l) => [...l, ...paths.filter((p) => !l.includes(p))].slice(0, 10));
     for (const p of paths) if (isImage(p) && !thumbs.get(p)) preview(p).then((r) => r.data && thumbs.set(p, r.data)).catch(() => {});
   };
   const [listening, setListening] = createSignal(false);
   // browser speech recognition when the WebView has it, otherwise Windows voice typing into the box
+  let rec: any = null;
+  onCleanup(() => { try { rec?.abort(); } catch {} });
   const voice = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     ta.focus();
-    if (SR && !listening()) {
+    // a second press stops listening instead of starting Windows voice typing on top
+    if (listening()) { try { rec?.stop(); } catch {} rec = null; setListening(false); return; }
+    if (SR) {
       try {
-        const r = new SR(); r.interimResults = false; r.continuous = false; r.lang = navigator.language;
+        const r = (rec = new SR()); r.interimResults = false; r.continuous = false; r.lang = navigator.language;
         r.onresult = (e: any) => { const t = Array.from(e.results).map((x: any) => x[0].transcript).join(' '); put((text() ? text() + ' ' : '') + t); };
         r.onerror = () => { setListening(false); invoke('voice_typing'); };
-        r.onend = () => setListening(false);
+        r.onend = () => { rec = null; setListening(false); };
         setListening(true); r.start(); return;
       } catch { setListening(false); }
     }
@@ -203,7 +152,9 @@ export function Composer() {
   const put = (t: string) => { setText(t); ta.value = t; ta.focus(); ta.setSelectionRange(t.length, t.length); queueMicrotask(fit); };
 
   // the slash menu: shown while the text is "/word" with no space yet
+  const [slashOff, setSlashOff] = createSignal(false);
   const matches = createMemo((): Cmd[] => {
+    if (slashOff()) return [];
     const t = text();
     if (slashAll() && t === '') return COMMANDS;
     const m = /^\/([a-z]*)$/i.exec(t);
@@ -234,7 +185,7 @@ export function Composer() {
     }
     if (!t.trim() && !files().length) return;
     // while the agent works, the message waits in its queue and goes in next
-    if (live()) say('Queued: it goes in when the current step is done');
+    if (live()) say('Sent: it goes in after the current step');
     const f = files();
     let opts = {};
     let body = t;
@@ -246,14 +197,23 @@ export function Composer() {
     setText('');
     setFiles([]);
     queueMicrotask(fit);
-    send(body, f, opts);
+    const origin = current;
+    drafts.delete(origin);
+    send(body, f, { ...opts, onFailure: sid => {
+      const key = sid || origin;
+      const event = new CustomEvent('oc:draft-restored', { cancelable: true, detail: { key, text: t, files: f } });
+      if (dispatchEvent(event)) {
+        const d = drafts.get(key);
+        saveDraft(key, { text: [t, d?.text].filter(Boolean).join('\n'), files: [...new Set([...f, ...(d?.files || [])])] });
+      }
+    }});
   };
   const onKey = (e: KeyboardEvent) => {
     const list = matches();
     if (list.length) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setPick((pick() + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length); return; }
-      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); fill(list[Math.min(pick(), list.length - 1)]); return; }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSlashAll(false); put(''); return; }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && text().trim().length > 1)) { e.preventDefault(); fill(list[Math.min(pick(), list.length - 1)]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSlashAll(false); setSlashOff(true); return; }
     }
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
@@ -265,7 +225,7 @@ export function Composer() {
     if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
     if ((prefs.sendKey === 'enter') !== e.ctrlKey) { e.preventDefault(); go(); }
   };
-  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && live()) { e.preventDefault(); stop(); } };
+  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && live()) { e.preventDefault(); stop(); } };
   const onSwarm = (e: Event) => say(String((e as CustomEvent).detail || ''));
   const onSlash = () => { setSlashAll(true); put(''); setPick(0); };
   const onPerm = (e: Event) => setPerm((e as CustomEvent).detail);
@@ -273,8 +233,18 @@ export function Composer() {
   // reply widgets drop text into the composer
   const onInsert = (e: Event) => { const d = (e as CustomEvent).detail; if (d && typeof d === 'object') { put(String(d.text || '')); return; } const t = String(d || ''); put((text().trim() ? text().trimEnd() + ' ' : '') + t); };
   // files dragged in from Explorer arrive as paths through the webview
+  let disposed = false;
+  const restore = (e: Event) => {
+    const d = (e as CustomEvent<Draft & { key: string }>).detail;
+    if (current !== d.key) return;
+    e.preventDefault();
+    setText([d.text, text()].filter(Boolean).join('\n'));
+    add(d.files);
+    queueMicrotask(fit);
+  };
   let unDrop: (() => void) | undefined;
   onMount(() => {
+    addEventListener('oc:draft-restored', restore);
     document.addEventListener('keydown', onEsc); ta.focus();
     addEventListener('oc:slash', onSlash); addEventListener('oc:perm', onPerm); addEventListener('oc:insert', onInsert); addEventListener('oc:note', onSwarm); addEventListener('oc:attach', onAttach);
     getCurrentWebview().onDragDropEvent((e) => {
@@ -282,9 +252,10 @@ export function Composer() {
       if (t === 'enter' || t === 'over') setDrop(true);
       else if (t === 'leave') setDrop(false);
       else if (t === 'drop') { setDrop(false); add(e.payload.paths); ta.focus(); }
-    }).then((u) => { unDrop = u; });
+    }).then((u) => { if (disposed) u(); else unDrop = u; });
   });
   onCleanup(() => {
+    disposed = true; ++seek; stash(); removeEventListener('oc:draft-restored', restore);
     document.removeEventListener('keydown', onEsc); unDrop?.();
     removeEventListener('oc:slash', onSlash); removeEventListener('oc:perm', onPerm); removeEventListener('oc:insert', onInsert); removeEventListener('oc:note', onSwarm); removeEventListener('oc:attach', onAttach);
   });
@@ -293,7 +264,7 @@ export function Composer() {
   return (
     <div class="composer-wrap">
       <Show when={state.active}><Activity sid={state.active!} /></Show>
-      <Show when={note() || teamNote()}><div class="cnote">{note() || teamNote()}</div></Show>
+      <Show when={note()}><div class="cnote">{note()}</div></Show>
       <Show when={at() !== null}>
         <Picker class="mention" search={false} items={found().map((f) => ({ id: f, label: f.split('/').pop()!, sub: f, lead: () => <span class="pk-file"><Icon.file /></span> }))}
           empty={at() ? 'No file matches' : 'Type to find a file'} onPick={mention} onClose={() => setAt(null)} />
@@ -307,7 +278,7 @@ export function Composer() {
           )}</For>
         </div>
       </Show>
-      <PinnedTodos />
+      <TaskList />
       <Queue />
       <div class="composer" classList={{ drop: drop() }}>
         <Show when={files().length}>
@@ -321,18 +292,28 @@ export function Composer() {
             )}</For>
           </div>
         </Show>
-        <textarea ref={ta} rows={1} placeholder={mode() === 'chat' ? 'Message WestCode…' : state.active ? 'Reply…' : 'How can I help?'} value={text()}
-          onInput={(e) => { dispatchEvent(new Event('oc:typing')); setText(e.currentTarget.value); setPick(0); if (e.currentTarget.value) setSlashAll(false); fit(); watchAt(); }} onClick={watchAt} onKeyDown={onKey} onPaste={onPaste} />
+        <textarea ref={ta} rows={1} placeholder={state.active ? 'Reply' : mode() === 'chat' ? 'Ask anything' : 'Describe a task'} value={text()}
+          onInput={(e) => { setSlashOff(false); dispatchEvent(new Event('oc:typing')); setText(e.currentTarget.value); setPick(0); if (e.currentTarget.value) setSlashAll(false); fit(); watchAt(); }} onClick={watchAt} onKeyDown={onKey} onPaste={onPaste} />
         <div class="composer-bar">
-          <ArtifactsButton /><button class="tb-btn clip" aria-label="Attach files" title="Attach files" onClick={attach}><Icon.clip /></button><button class="tb-btn clip" aria-label="Attach images or videos" title="Attach images, GIFs or videos" onClick={attachImages}><ImagePlus size={16} /></button><button class="tb-btn clip" classList={{ on: listening() }} aria-label="Voice input" title="Voice input (Windows voice typing, Win+H)" onClick={voice}><Mic size={16} /></button>
+          <ArtifactsButton />
+          <div class="add-wrap">
+            <button data-pop-toggle class="tb-btn clip add-btn" classList={{ on: listening() || addMenu() }} aria-label="Add" aria-haspopup="menu" title="Add files, images or voice" onClick={() => setAddMenu(!addMenu())}><Plus size={17} /></button>
+            <Show when={addMenu()}>
+              <Pop class="add-menu" onClose={() => setAddMenu(false)}>
+                <button class="menu-i" onClick={() => { setAddMenu(false); attach(); }}><Paperclip size={15} /><span>Files</span></button>
+                <button class="menu-i" onClick={() => { setAddMenu(false); attachImages(); }}><ImagePlus size={15} /><span>Images or videos</span></button>
+                <button class="menu-i" onClick={() => { setAddMenu(false); startCall(); }}><AudioLines size={15} /><span>Voice call</span><kbd>Ctrl ⇧ Space</kbd></button>
+                <button class="menu-i" onClick={() => { setAddMenu(false); voice(); }}><Mic size={15} /><span>{listening() ? 'Stop voice input' : 'Voice input'}</span><kbd>Win H</kbd></button>
+              </Pop>
+            </Show>
+          </div>
           <Show when={mode() !== 'chat'}><PermChip /></Show>
           <Show when={mode() === 'plan'}><button class="chip planchip" title="Plan mode: read-only. Click to go back to Code" onClick={() => pickAgent('build')}>Plan</button></Show>
           <div class="spacer" />
-          <Show when={prefs.team}><span class="chip team" title="Agent Team picks the model for each message">Team</span></Show>
+          <Show when={!callOpen()}><button class="tb-btn call-btn" aria-label="Start voice call" title="Voice call (Ctrl+Shift+Space)" onClick={startCall}><AudioLines size={16} /></button></Show>
           <ContextMeter />
           <ModelPicker />
-          <EffortSlider />
-          <Show when={live()} fallback={
+          <Show when={live() && !text().trim() && !files().length} fallback={
             <button class="send" disabled={!text().trim() && !files().length} aria-label="Send" onClick={go}><Icon.up /></button>
           }>
             <button class="send stop" aria-label="Stop" onClick={() => stop()}><Icon.stop /></button>

@@ -438,3 +438,13 @@ html[data-bubble="none"] .user { align-items: flex-start; }
 .btn.primary.danger { background: var(--bad); color: #fff; }
 .me { gap: 10px; } .me-name { font-weight: 600; font-size: 14px; } .me-plan { color: var(--dim); font-size: 13.5px; }
 .me .me-dot { margin-left: 2px; }
+
+.pop.session-menu { position:fixed; right:auto; z-index:180; max-height:calc(100vh - 12px); overflow:auto }
+.sidebar .row-chat:focus-visible { outline:1px solid var(--accent); outline-offset:-1px }
+.sidebar .row-chat:focus-within .dots { display:grid }
+.sidebar .row-chat[aria-busy=true] { opacity:.55; pointer-events:none }
+.dlg { overflow-wrap:anywhere; max-height:90vh; overflow:auto }
+.dlg-acts .btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+@media(prefers-reduced-motion:reduce) {
+  .sidebar .row-chat,.session-menu,.dlg-scrim,.dlg-scrim .dlg { animation:none !important; transition:none !important }
+}

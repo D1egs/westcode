@@ -31,6 +31,9 @@ export function Search(props: { onClose: () => void; initial?: string }) {
   let seq = 0, timer = 0;
   // titles first, instantly; the full-text pass follows a moment later
   const run = () => {
+    clearTimeout(timer);
+    const mine = ++seq;
+    setBusy(false);
     const raw = q().trim().toLowerCase(), only = raw.startsWith('>'), term = raw.replace(/^>\s*/, '');
     const acts: Hit[] = actions().filter((a) => !term || a.title.toLowerCase().includes(term)).slice(0, only ? 40 : term ? 6 : 4)
       .map((a) => ({ id: 'act:' + a.title, title: a.title, snippet: '', updated: 0, title_hit: true, kind: 'action', run: a.run, hint: a.hint }));
@@ -44,44 +47,45 @@ export function Search(props: { onClose: () => void; initial?: string }) {
       const files: Hit[] = fs.slice(0, 5).map((f) => ({ id: 'file:' + f, title: f.split('/').pop()!, snippet: f, updated: 0, title_hit: true, kind: 'file', run: () => dispatchEvent(new CustomEvent('oc:attach', { detail: { paths: [state.project.replace(/[\\/]$/, '') + '/' + f], text: '@' + f + ' ' } })), hint: 'Mention' }));
       setHits((h) => [...h.filter((x) => x.kind === 'action'), ...files, ...h.filter((x) => x.kind !== 'action' && x.kind !== 'file')]);
     }).catch(() => {});
-    clearTimeout(timer);
     if (!term) return;
-    const mine = ++seq;
     timer = window.setTimeout(async () => {
       setBusy(true);
       const r = await invoke<Hit[]>('search_chats', { query: term }).catch(() => null);
       if (mine !== seq) return;
       setBusy(false);
-      if (r) setHits((old) => [...old.filter((x) => x.kind === 'action' || x.kind === 'file'), ...r.map((h) => ({ ...h, title: titleOf(state.sessions.find((x) => x.id === h.id) || ({ id: h.id, title: h.title } as any)) }))]);
+      if (r) setHits((old) => [...old.filter((x) => x.kind === 'action' || x.kind === 'file'), ...quick0.filter(x => !r.some(h => h.id === x.id)), ...r.map((h) => ({ ...h, title: titleOf(state.sessions.find((x) => x.id === h.id) || ({ id: h.id, title: h.title } as any)) }))]);
     }, 160);
   };
   const go = (h?: Hit) => { if (!h) return; props.onClose(); if (h.run) h.run(); else open(h.id); };
+  let list!: HTMLDivElement;
   const key = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); props.onClose(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') queueMicrotask(() => list?.querySelector('.on')?.scrollIntoView({block:'nearest'}));
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); props.onClose(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(hits().length - 1, sel() + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(0, sel() - 1)); }
     else if (e.key === 'Enter') { e.preventDefault(); go(hits()[sel()]); }
   };
   onMount(run);
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => { ++seq; clearTimeout(timer); });
   return (
     <div class="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <div class="search" role="dialog" aria-label="Command palette">
         <div class="search-in">
           <Icon.search />
-          <input placeholder="Search chats, files and actions  ( > for actions )" value={q()} onInput={(e) => { setQ(e.currentTarget.value); run(); }} onKeyDown={key} ref={(el) => queueMicrotask(() => el.focus())} />
+          <input placeholder="Search chats, files and actions" value={q()} onInput={(e) => { setQ(e.currentTarget.value); run(); }} onKeyDown={key} ref={(el) => queueMicrotask(() => el.focus())} />
           <Show when={busy()}><span class="spin" /></Show>
           <kbd>Esc</kbd>
         </div>
-        <div class="search-l">
+        <div class="search-l" ref={list}>
           <For each={hits()} fallback={<div class="empty">{q() ? 'Nothing found' : 'No chats yet'}</div>}>{(h, i) => (
+            <><Show when={i() === 0 || (hits()[i() - 1].kind || 'chat') !== (h.kind || 'chat')}><div class="search-g">{h.kind === 'action' ? 'Actions' : h.kind === 'file' ? 'Files' : 'Chats'}</div></Show>
             <button classList={{ on: i() === sel(), [h.kind || 'chat']: true }} onMouseEnter={() => setSel(i())} onClick={() => go(h)}>
-              <Show when={i() === 0 || (hits()[i() - 1].kind || 'chat') !== (h.kind || 'chat')}><em class="search-g">{h.kind === 'action' ? 'Actions' : h.kind === 'file' ? 'Files' : 'Chats'}</em></Show>
               <b><Mark text={h.title} q={q().replace(/^>\s*/, '')} /><Show when={h.hint}><kbd class="search-hint">{h.hint}</kbd></Show></b>
               <Show when={h.snippet}><span><Mark text={h.snippet} q={q()} /></span></Show>
-            </button>
+            </button></>
           )}</For>
         </div>
+        <div class="search-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>&gt;</kbd> actions</span><span><kbd>Esc</kbd> close</span></div>
       </div>
     </div>
   );

@@ -50,3 +50,6 @@ html[data-theme=sakura-bloom] .sidebar { position: relative; }
 html[data-theme=sakura-bloom] .sidebar::after { content: ''; position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; pointer-events: none; opacity: .7;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='90'%3E%3Cpath d='M2 20c4-5 10-3 9 3-1 5-8 6-9-3z' fill='%23f39ab6'/%3E%3Cpath d='M3 66c4-4 9-1 7 4-2 4-8 3-7-4z' fill='%23f7b6c9'/%3E%3C/svg%3E") 0 0 / 12px 90px; }
 @media (prefers-reduced-motion: reduce) { .ocm-css[data-k]::before, .ocm-css[data-k]::after { animation: none !important; } }
+
+/* window unfocused (toggled in wallpaper.ts): stop the infinite loops */
+html.unfocused .ocm-css[data-k]::before, html.unfocused .ocm-css[data-k]::after { animation-play-state: paused; }

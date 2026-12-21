@@ -547,36 +547,49 @@
     if (swing) { drawSwing(); paintSay(); return; }
     render();
     const rot = st === 'dizzy' ? Math.sin(f * 0.6) * 12 : st === 'wiggle' ? (f % 4 < 2 ? -8 : 8) : 0;
-    cv.style.transform = `translate(${x}px, ${-y}px)` + (rot ? ` rotate(${rot}deg)` : '');
-    if (SP.img) imw.style.transform = `translate(${Math.round(x + G - imgW / 2)}px, ${-y}px)`;
+    const tf = `translate(${x}px, ${-y}px)` + (rot ? ` rotate(${rot}deg)` : '');
+    if (tf !== lastTf) { lastTf = tf; cv.style.transform = tf; }
+    if (SP.img) { const tw = `translate(${Math.round(x + G - imgW / 2)}px, ${-y}px)`; if (tw !== lastTw) { lastTw = tw; imw.style.transform = tw; } }
     paintSay();
   }
 
   const sayEl = document.createElement('div'); sayEl.className = 'ocm-pet-say'; sayEl.hidden = true;
-  sayEl.innerHTML = '<b></b><p></p>';
+  sayEl.innerHTML = '<div class="say"><span></span><i><s></s><s></s><s></s></i></div>';
+  let sayAsk = false, sayIn = '';
   let sayOn = store('say') !== '0', sayT = '', sayN = 0, sayVerb = '', sayLive = false, sayUntil = 0, saySid = '';
   addEventListener('ocm:say', (e) => {
     const d = e.detail || {};
     const t = String(d.text || '').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim();
     if (d.sid !== saySid) { saySid = d.sid; sayT = ''; sayN = 0; }
     if (t !== sayT) { if (!t.startsWith(sayT.slice(0, 24))) sayN = 0; sayT = t; }
-    sayVerb = d.verb || '';
+    sayVerb = d.verb || ''; sayAsk = !!d.wants;
     if (d.live) { sayLive = true; sayUntil = Infinity; }
-    else if (sayLive) { sayLive = false; sayUntil = Date.now() + 8000; }
+    else if (sayLive) { sayLive = false; sayUntil = Date.now() + 6000; }
   });
   const sayEsc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let lastTf = '', lastTw = '', lastSayTf = '';
   function paintSay() {
     const on = sayOn && vis() && Date.now() < sayUntil && (sayT || sayVerb);
     if (!on) { if (!sayEl.hidden) sayEl.hidden = true; return; }
     if (sayEl.hidden) sayEl.hidden = false;
-    sayN = Math.min(sayT.length, sayN + (sayT.length - sayN > 200 ? 12 : 4));
-    const shownTxt = sayT.slice(0, sayN), tail = shownTxt.length > 160 ? '…' + shownTxt.slice(-160) : shownTxt;
-    const head = sayLive ? (sayVerb && sayVerb !== 'Writing the reply' ? sayVerb : 'Typing') : 'Done';
-    const html = `<b>${sayLive ? '<i class="ocm-dots"><s></s><s></s><s></s></i>' : '✓'} ${sayEsc(head)}</b><p>${sayEsc(tail)}${sayLive ? '<span class="ocm-caret"></span>' : ''}</p>`;
-    if (sayEl.dataset.h !== html) { sayEl.innerHTML = html; sayEl.dataset.h = html; }
+    // short and in its own words: what it is doing now, then one line when it is done
+    const first = (sayT.match(/^.{12,}?[.!?](?=\s|$)/) || [sayT])[0].trim();
+    const line = first.length > 84 ? first.slice(0, 84).replace(/\s+\S*$/, '') + '…' : first;
+    const mode = sayAsk ? 'ask' : sayLive ? 'busy' : 'done', txt = sayAsk || sayLive ? sayVerb || 'Thinking' : line || 'All done!';
+    if (sayIn !== mode + txt) {
+      const box = sayEl.firstChild; sayIn = mode + txt; sayEl.dataset.mode = mode; box.firstChild.textContent = txt;
+      box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+    }
     const petH = SP.img ? (SP.size || 220) : 64, w = sayEl.offsetWidth || 240;
-    const left = Math.max(6, Math.min(innerWidth - w - 6, x + G - w / 2));
-    sayEl.style.transform = `translate(${Math.round(left)}px, ${-Math.round(y + petH + 4)}px)`;
+    // a pet resting on the sidebar talks over the sidebar, not over the reply box
+    const bar = document.querySelector('.sidebar'), edge = bar ? bar.getBoundingClientRect().right : 0;
+    const right = edge > w && x + G < edge + 40 ? edge - 6 : innerWidth - 6;
+    const left = Math.max(6, Math.min(right - w, x + G - w / 2));
+    // the tail always points at the pet, wherever the bubble had to move
+    const bx = sayEl.firstChild, tail = Math.max(16, Math.min(bx.offsetWidth - 16, x + G - left - bx.offsetLeft));
+    bx.style.setProperty('--tx', Math.round(tail) + 'px');
+    const st2 = `translate(${Math.round(left)}px, ${-Math.round(y + petH + (SP.img ? 8 : -4))}px)`;
+    if (st2 !== lastSayTf) { lastSayTf = st2; sayEl.style.transform = st2; }
   }
   let timer = null;
   function run() { clearInterval(timer); timer = null; if (vis() && (DESK || !document.hidden)) timer = setInterval(step, 100); }
@@ -918,6 +931,7 @@
     const j = (u) => fetch(API + u).then((r) => (r.ok ? r.json() : null)).then((x) => (x && x.data) || []).catch(() => []);
     let lastUpd = 0, liveD = false, sidD = '';
     const poll = async () => {
+      if (document.hidden) { setTimeout(poll, 3000); return; }
       try {
         const s0 = (await j('/api/session')).sort((a, b) => (b.time?.updated || 0) - (a.time?.updated || 0))[0];
         if (s0 && (s0.time?.updated !== lastUpd || liveD)) {
@@ -934,7 +948,7 @@
           liveD = live; sidD = s0.id;
         }
       } catch {}
-      setTimeout(poll, liveD ? 1200 : 4000);
+      setTimeout(poll, liveD ? 3000 : 4000);
     };
     poll();
   }

@@ -31,6 +31,8 @@ export function preview(path: string): Promise<Preview> {
 export type LbItem = { src?: string; path?: string; name?: string };
 export const openLightbox = (items: LbItem[], index = 0) => dispatchEvent(new CustomEvent('oc:lightbox', { detail: { items, index } }));
 export const openBrowser = (url: string) => dispatchEvent(new CustomEvent('oc:browse', { detail: url }));
+/** true for messages that report something going wrong; they get the error style */
+export const isErrorText = (t: string) => /\b(fail(ed|s)?|couldn[’']?t|could not|can[’']?t|cannot|error|not installed|unable|denied|broken|status code)\b/i.test(t);
 export const toast = (t: string) => dispatchEvent(new CustomEvent('oc:toast', { detail: t }));
 export const absPath = (root: string | undefined, p: string) => (/^([a-z]:[\\/]|[\\/]{2}|\/)/i.test(p) || !root ? p : root.replace(/[\\/]$/, '') + '/' + p.replace(/^\.[\\/]/, ''));
 

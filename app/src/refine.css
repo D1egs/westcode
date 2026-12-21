@@ -11,7 +11,7 @@ html:not([data-look="terminal"]):not([data-look="editor"]) .row-chat.on { backgr
 .turn .msg-acts { height: 22px; margin-top: -2px; }
 /* status lines: one small, quiet style */
 .turn > .err, .column > .note, .turn .err.quiet { font-size: 12.5px !important; line-height: 1.5; padding: 0 !important; background: none !important; border: 0 !important; }
-.turn > .err { color: color-mix(in srgb, var(--bad, #f85149) 75%, var(--dim)) !important; }
+.turn > .err { color: color-mix(in srgb, var(--bad) 75%, var(--dim)) !important; }
 .column > .note { color: var(--faint) !important; }
 /* restrained motion for things that matter only */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
@@ -113,11 +113,11 @@ button:active:not(:disabled) { transform: scale(.97); }
 .steps { margin: 2px 0; }
 .steps-h { display: inline-flex; align-items: center; gap: 6px; padding: 3px 0; background: none; border: 0; color: var(--faint); font: inherit; font-size: 13.5px; cursor: pointer; transition: color .14s; }
 .steps-h:hover { color: var(--text); }
-.steps.err .steps-h > span:first-child { color: color-mix(in srgb, #ef4444 70%, var(--faint)); }
+.steps.err .steps-h > span:first-child { color: color-mix(in srgb, var(--bad) 70%, var(--faint)); }
 .steps-chev { display: inline-flex; transform: rotate(-90deg); transition: transform .16s; opacity: .7; }
 .steps-chev svg { width: 13px; height: 13px; }
 .steps.open .steps-chev { transform: none; }
-.steps-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #6ee7b7); animation: steps-pulse 1.2s ease-in-out infinite; }
+.steps-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: steps-pulse 1.2s ease-in-out infinite; }
 @keyframes steps-pulse { 50% { opacity: .3; } }
 .steps-b { margin: 4px 0 6px 2px; padding-left: 14px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; animation: rf-fade .16s ease-out; }
 .steps-b .tool-h { font-size: 12.5px; }
