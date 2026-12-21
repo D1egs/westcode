@@ -37,26 +37,13 @@ export function Library(props: { onClose: () => void }) {
   const [dirty, setDirty] = createSignal(false);
   const [off, setOff] = createSignal<string[]>(resOff());
   const [kind, setKind] = createSignal('All');
-  const [enabledOnly, setEnabledOnly] = createSignal(false);
-  const flipRes = async (id: string) => {
-    const n = off().includes(id) ? off().filter(x => x !== id) : [...off(), id];
-    setBusy(id);
-    try { await syncAssets(n); setOff(n); }
-    catch (e) { toast('Could not update resources. ' + String(e)); }
-    finally { setBusy(null); }
-  };
+  const flipRes = (id: string) => { const n = off().includes(id) ? off().filter((x) => x !== id) : [...off(), id]; setOff(n); syncAssets(n).catch((e) => toast(String(e))); };
   onMount(async () => {
     const [s, m, v] = await Promise.all([invoke<string[]>('skill_list').catch(() => []), invoke<string[]>('mcp_names').catch(() => []), invoke<Vault[]>('obsidian_vaults').catch(() => [])]);
     setSkills(new Set(s)); setMcps(new Set(m)); setVaults(v);
   });
   const put = (sig: typeof setSkills, id: string, on: boolean) => sig((p) => { const n = new Set(p); on ? n.add(id) : n.delete(id); return n; });
-  const words = createMemo(() => q().toLowerCase().trim().split(/\s+/).filter(Boolean));
-  const match = (...values: string[]) => {
-    const terms = words();
-    if (!terms.length) return true;
-    const haystack = values.join(' ').toLowerCase().replace(/[-_]/g, ' ');
-    return terms.every(t => haystack.includes(t.replace(/[-_]/g, ' ')));
-  };
+  const match = (...t: string[]) => { const s = q().trim().toLowerCase(); return !s || t.some((x) => x.toLowerCase().includes(s)); };
 
   const flipSkill = async (sk: (typeof SKILLS)[number]) => {
     const on = !skills().has(sk.name); setBusy(sk.name);
@@ -98,22 +85,22 @@ export function Library(props: { onClose: () => void }) {
     setBusy(null);
   };
 
-  const skillList = createMemo(() => SKILLS.filter((s) => (!enabledOnly() || skills().has(s.name)) && match(s.name, desc(s.body))));
-  const mcpList = createMemo(() => MCPS.filter((m) => (!enabledOnly() || mcps().has(m.id)) && match(m.name, m.id, m.note)));
-  const vaultList = createMemo(() => vaults().filter((v) => (!enabledOnly() || mcps().has(vid(v.name))) && match(v.name, v.path)));
-  const tplList = createMemo(() => VAULTS.filter((t) => !enabledOnly() && match(t.name, t.note)));
-  const resList = createMemo(() => RESOURCES.filter((r) => (kind() === 'All' || r.kind === kind()) && (!enabledOnly() || !off().includes(r.id)) && match(r.name, r.note, r.kind, r.license)));
+  const skillList = createMemo(() => SKILLS.filter((s) => match(s.name, desc(s.body))));
+  const mcpList = createMemo(() => MCPS.filter((m) => match(m.name, m.note)));
+  const vaultList = createMemo(() => vaults().filter((v) => match(v.name, v.path)));
+  const tplList = createMemo(() => VAULTS.filter((t) => match(t.name, t.note)));
+  const resList = createMemo(() => RESOURCES.filter((r) => (kind() === 'All' || r.kind === kind()) && match(r.name, r.note, r.kind)));
   const count = (t: Tab): number | string => t === 'disc' ? '' : t === 'res' ? RESOURCES.length - off().length : t === 'skills' ? skills().size : t === 'mcp' ? MCPS.filter((m) => mcps().has(m.id)).length : vaults().filter((v) => mcps().has(vid(v.name))).length;
 
   const Toggle = (p: { on: boolean; id: string; onClick: () => void; add?: string }) => (
-    <button class="lib-tg" classList={{ on: p.on }} disabled={!!busy()} aria-pressed={p.on} onClick={(e) => { e.preventDefault(); e.stopPropagation(); p.onClick(); }}>
+    <button class="lib-tg" classList={{ on: p.on }} disabled={busy() === p.id} onClick={(e) => { e.preventDefault(); e.stopPropagation(); p.onClick(); }}>
       <Show when={busy() === p.id} fallback={p.on ? <><Check size={13} />Added</> : <><Plus size={13} />{p.add || 'Add'}</>}><span class="lib-spin" /></Show>
     </button>
   );
   const Card = (p: { icon: JSX.Element; title: string; note: string; tag?: string; children: JSX.Element; on?: boolean }) => (
     <div class="lib-card" classList={{ on: p.on }}>
       <div class="lib-ic">{p.icon}</div>
-      <div class="lib-t"><b>{p.title}<Show when={p.tag}><em>{p.tag}</em></Show></b><small title={p.note}>{p.note}</small></div>
+      <div class="lib-t"><b>{p.title}<Show when={p.tag}><em>{p.tag}</em></Show></b><small>{p.note}</small></div>
       <div class="lib-act">{p.children}</div>
     </div>
   );
@@ -125,20 +112,16 @@ export function Library(props: { onClose: () => void }) {
         <button class="s-back" onClick={props.onClose}><ArrowLeft size={15} />Back to app</button>
         <h1>Library</h1>
         <For each={NAV}>{([id, name, icon]) => (
-          <button classList={{ on: tab() === id }} onClick={() => { setTab(id); setQ(''); setEnabledOnly(false); setKind('All'); }}>{icon()}<span>{name}</span><i>{count(id)}</i></button>
+          <button classList={{ on: tab() === id }} onClick={() => setTab(id)}>{icon()}<span>{name}</span><i>{count(id)}</i></button>
         )}</For>
         <p class="lib-foot">Everything here is free. Skills are playbooks the agent loads when a task fits. MCP servers give it new tools. Vaults let it read and write your notes.</p>
       </aside>
       <section class="lib-main">
         <div class="lib-top">
           <label class="lib-search"><Search size={15} /><input placeholder={`Search ${tab() === 'mcp' ? 'MCP servers' : tab() === 'res' ? 'resources' : tab() === 'disc' ? 'the discovered catalog' : tab()}…`} value={q()} onInput={(e) => setQ(e.currentTarget.value)} /></label>
-          <Show when={tab() !== 'disc'}><button class="lib-tg" classList={{on:enabledOnly()}} aria-pressed={enabledOnly()} onClick={() => setEnabledOnly(!enabledOnly())}>Enabled only</button></Show>
           <Show when={dirty()}><button class="lib-restart" onClick={() => invoke('restart_app')}><RotateCw size={14} />Restart to load</button></Show>
         </div>
         <div class="lib-scroll">
-          <Show when={tab() !== 'disc' && !(tab() === 'res' ? resList().length : tab() === 'mcp' ? mcpList().length : tab() === 'skills' ? skillList().length : vaultList().length + tplList().length)}>
-            <p class="lib-lead" role="status">No matches. <button class="lib-tg" onClick={() => { setQ(''); setKind('All'); setEnabledOnly(false); }}>Clear filters</button></p>
-          </Show>
           <Show when={tab() === 'skills'}>
             <div class="lib-grid">
               <For each={skillList()}>{(s) => (
@@ -167,7 +150,7 @@ export function Library(props: { onClose: () => void }) {
                 <Card on={!off().includes(r.id)} icon={<img src={`/prov/${r.icon}.png`} alt="" />} title={r.name} note={r.note} tag={/^CC0/.test(r.license) ? 'CC0' : /^(MIT|ISC|Apache|OFL)/.test(r.license) ? r.license.split(' ')[0] : /^Free/.test(r.license) ? 'Free' : /^(Per|CC )/.test(r.license) ? 'Mixed' : 'Free use'}>
                   <div class="lib-acts">
                     <button class="lib-ext" title={r.url} onClick={() => invoke('open_external', { url: r.url })}><ExternalLink size={13} /></button>
-                    <button class="lib-tg" disabled={!!busy()} classList={{ on: !off().includes(r.id) }} onClick={() => flipRes(r.id)}>{off().includes(r.id) ? <><Plus size={13} />Add</> : <><Check size={13} />On</>}</button>
+                    <button class="lib-tg" classList={{ on: !off().includes(r.id) }} onClick={() => flipRes(r.id)}>{off().includes(r.id) ? <><Plus size={13} />Add</> : <><Check size={13} />On</>}</button>
                   </div>
                 </Card>
               )}</For>
@@ -191,7 +174,7 @@ export function Library(props: { onClose: () => void }) {
                 )}</For>
               </div>
             </Show>
-            <Show when={tplList().length}><h3 class="lib-h">Starter vaults <small>Creates a ready-made vault in Documents\WestCode Vaults and connects it. Open it in Obsidian any time.</small></h3>
+            <h3 class="lib-h">Starter vaults <small>Creates a ready-made vault in Documents\WestCode Vaults and connects it. Open it in Obsidian any time.</small></h3>
             <div class="lib-grid">
               <For each={tplList()}>{(t) => {
                 const on = () => mcps().has(vid(t.name));
@@ -203,7 +186,7 @@ export function Library(props: { onClose: () => void }) {
                   </Card>
                 );
               }}</For>
-            </div></Show>
+            </div>
           </Show>
         </div>
       </section>

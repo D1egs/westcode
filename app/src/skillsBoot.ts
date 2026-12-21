@@ -36,26 +36,11 @@ export function assetsSkill(off = resOff()) {
   const body = kinds.map((k) => `## ${k}\n` + on.filter((r) => r.kind === k).map((r) => `- **${r.name}** (${r.license}) ${r.url}\n  ${r.note} How: ${r.how}`).join('\n')).join('\n\n');
   return `---\nname: free-assets\ndescription: Free icons, 3D models, textures, images, fonts, audio, animations and UI kits, with licences and how to fetch each. Use whenever a task needs assets instead of drawing or inventing them.\n---\n\n# Free assets\nPrefer CC0/MIT. Keep a CREDITS.md with the source and licence of every asset you add. Download into the project (assets/ or public/), never hotlink in production.\n\n${body}\n`;
 }
-// Serialize both index writes so a slow request can't undo a newer selection.
-let resourceWrites = Promise.resolve();
-async function writeAssets(off: string[]) {
-  const resources = RESOURCES.filter(r => !off.includes(r.id))
-    .map(({ name, kind, url, license, note, how }) => ({ name, kind, url, license, note, how }));
-  await invoke('kb_save_resources', { json: JSON.stringify(resources) });
-  await invoke('skill_set', { name: 'free-assets', body: assetsSkill(off) });
-}
-export function syncAssets(off = resOff()) {
-  const job = resourceWrites.then(async () => {
-    const previous = resOff();
-    try {
-      await writeAssets(off);
-      localStorage.setItem('oc:res-off', JSON.stringify(off));
-    } catch (err) {
-      await writeAssets(previous).catch(() => {});
-      throw err;
-    }
-  });
-  resourceWrites = job.catch(() => {});
-  return job;
-}
+export const syncAssets = (off = resOff()) => {
+  localStorage.setItem('oc:res-off', JSON.stringify(off));
+  return invoke('skill_set', { name: 'free-assets', body: assetsSkill(off) });
+};
 syncAssets().catch(() => {});
+
+// keep a copy of the resource list where WestCode's knowledge MCP server can search it
+setTimeout(() => { invoke('kb_save_resources', { json: JSON.stringify(RESOURCES.map(({ name, kind, url, license, note, how }) => ({ name, kind, url, license, note, how }))) }).catch(() => {}); }, 3000);

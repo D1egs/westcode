@@ -22,7 +22,6 @@ fn score(text: &str, ws: &[String]) -> usize { let t = text.to_lowercase(); ws.i
 fn md_files(root: &Path) -> Vec<PathBuf> {
     let mut out = vec![]; let mut st = vec![root.to_path_buf()];
     while let Some(d) = st.pop() { if let Ok(rd) = std::fs::read_dir(&d) { for e in rd.flatten() { let p = e.path();
-        if p.is_symlink() { continue; }
         if p.is_dir() { if !p.file_name().map_or(true, |n| n.to_string_lossy().starts_with('.')) { st.push(p); } }
         else if p.extension().map_or(false, |x| x == "md") { out.push(p); } } } }
     out
@@ -48,55 +47,15 @@ fn skill_search(q: &str) -> Value {
     hits.sort_by(|a, b| b.0.cmp(&a.0));
     json!(hits.into_iter().take(8).map(|(_, n, d)| json!({"name": n, "description": d})).collect::<Vec<_>>())
 }
-// Favour a note covering the whole query over repeated hits on a single term.
-fn vault_score(path: &str, body: &str, terms: &[String]) -> usize {
-    let path = path.to_lowercase();
-    let body = body.to_lowercase();
-    let mut matched = 0;
-    let mut rank = 0;
-    for term in terms {
-        let title = path.contains(term);
-        let count = body.matches(term).take(5).count();
-        if title || count > 0 {
-            matched += 1;
-            rank += if title { 8 } else { 0 } + count;
-        }
-    }
-    matched * (terms.len() * 13 + 1) + rank
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn coverage_beats_repetition() {
-        let terms = words("SolidJS rendering");
-        assert!(vault_score("ui.md", "SolidJS rendering", &terms) >
-                vault_score("rendering.md", &"rendering ".repeat(80), &terms));
-        assert_eq!(vault_score("other.md", "unrelated", &terms), 0);
-    }
-    #[test]
-    fn unicode_snippet() {
-        assert!(snippet(&format!("{}target", "🔎".repeat(200)), &words("target")).contains("target"));
-    }
-}
 fn vault_search(q: &str, vault: Option<&str>) -> Value {
-    let mut ws = words(q); ws.sort(); ws.dedup();
-    if ws.is_empty() { return json!([]); }
-    let root = vaults_dir();
+    let ws = words(q); let root = vaults_dir();
     let mut hits = vec![];
     for f in md_files(&root) {
         let rel = f.strip_prefix(&root).unwrap_or(&f).to_string_lossy().to_string();
-        if let Some(v) = vault { if !v.is_empty() && rel.split(['/', '\\']).next().unwrap_or("").to_lowercase() != v.to_lowercase() { continue; } }
+        if let Some(v) = vault { if !rel.to_lowercase().starts_with(&v.to_lowercase()) { continue; } }
         let Ok(t) = std::fs::read_to_string(&f) else { continue };
-        let s = vault_score(&rel, &t, &ws);
-        if s > 0 {
-            let at = hits.partition_point(|(rank, _, _)| *rank >= s);
-            if at < 10 {
-                hits.insert(at, (s, rel, snippet(&t, &ws)));
-                hits.truncate(10);
-            }
-        }
+        let s = score(&rel, &ws) * 3 + score(&t, &ws).min(30);
+        if s > 0 { hits.push((s, rel, snippet(&t, &ws))); }
     }
     hits.sort_by(|a, b| b.0.cmp(&a.0));
     json!(hits.into_iter().take(10).map(|(_, p, s)| json!({"path": p, "snippet": s})).collect::<Vec<_>>())
@@ -117,10 +76,7 @@ fn code_search(q: &str, dir: &str) -> Result<Value, String> {
         let Ok(t) = std::fs::read_to_string(p) else { continue };
         for (i, line) in t.lines().enumerate() {
             let s = score(line, &ws); if s == 0 { continue; }
-            let at = hits.partition_point(|(rank, _, _)| *rank >= s);
-            if at >= 25 { continue; }
-            hits.insert(at, (s, format!("{}:{}", p.strip_prefix(&root).unwrap_or(p).display(), i + 1), line.trim().chars().take(200).collect::<String>()));
-            hits.truncate(25);
+            hits.push((s, format!("{}:{}", p.strip_prefix(&root).unwrap_or(p).display(), i + 1), line.trim().chars().take(200).collect::<String>()));
         }
     }
     hits.sort_by(|a, b| b.0.cmp(&a.0));

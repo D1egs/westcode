@@ -19,13 +19,7 @@ export default function Discover(p: { q: Accessor<string>; onMcp: () => void; on
   const [limit, setLimit] = createSignal(120);
   const [dead, setDead] = createSignal<Record<string, boolean>>({});
   const extra = (): [string, string][] => { try { return JSON.parse(localStorage.getItem(EXTRA) || '[]'); } catch { return []; } };
-  const load = async () => {
-    try {
-      const index = await invoke<ReturnType<typeof idx>>('discover_index');
-      if (!index?.sources || !Array.isArray(index.entries)) throw Error('Invalid catalog');
-      setIdx(index);
-    } catch { toast('Catalog unavailable. Sync to try again.'); }
-  };
+  const load = async () => setIdx(await invoke<any>('discover_index'));
   onMount(load);
 
   const sync = async () => {

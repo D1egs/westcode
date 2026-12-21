@@ -148,8 +148,7 @@ function Agent() {
   const seat = (k: 'hard' | 'ask' | 'fix') => (v: string) => setPref('seats', { ...prefs.seats, [k]: v });
   return (
     <>
-      <h2>Permission requests</h2>
-      <p class="lib-lead">The backend decides which actions need approval. WestCode can only review requests it receives. Actions already allowed by the backend may run without a prompt.</p>
+      <h2>Permissions</h2>
       <div class="group">
         <For each={PERM_MODES}>{(m) => (
           <button class="row pick" classList={{ on: prefs.permMode === m.id }} style={{ '--c': m.color }} onClick={() => setPerm(m.id)}>

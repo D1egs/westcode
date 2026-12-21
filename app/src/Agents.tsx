@@ -10,7 +10,7 @@ import { setPanel } from './ui';
 const ICON: Record<string, any> = { builder: L.Hammer, architect: L.Compass, reviewer: L.ShieldCheck, researcher: L.Telescope, tester: L.FlaskConical, solo: L.Bot };
 const firstLines = (t: string, n = 3) => t.replace(/[#*_`>]/g, '').split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, n).join('\n');
 const [now, setNow] = createSignal(Date.now());
-
+setInterval(() => setNow(Date.now()), 1000);
 const dur = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
 
 function StatusIc(p: { s: string }) {
@@ -83,9 +83,6 @@ function SwarmCard(p: { sw: Swarm }) {
 }
 
 export default function AgentsPanel() {
-  setNow(Date.now());
-  const timer = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
-  onCleanup(() => clearInterval(timer));
   const list = createMemo(() => (state.active ? [...swarmsOf(state.active)].reverse() : []));
   onCleanup(() => {});
   return (

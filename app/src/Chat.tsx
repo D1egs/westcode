@@ -97,15 +97,15 @@ const summary = (b: Block & { kind: 'tool' }) => {
 function Tool(props: { b: Block & { kind: 'tool' }; root?: string }) {
   const edit = () => !!(props.b.patch || props.b.content != null);
   const [open, setOpen] = createSignal<boolean>(edit() && prefs.showDiffs !== false);
-  const out = () => props.b.detail ?? props.b.output;
-  const more = () => edit() || !!out() || props.b.status === 'error';
+  const out = () => props.b.output;
+  const more = () => edit() || (out() && out().split('\n').length > 1) || props.b.status === 'error';
   const I = () => toolIcon(props.b.verb);
   const [ever, setEver] = createSignal(open());
   const img = () => (props.b.status !== 'running' && props.b.arg && /write|update|edit|create/i.test(props.b.verb) && isImage(props.b.arg) ? [absPath(props.root, props.b.arg)] : []);
   const dev = () => (props.b.status !== 'running' ? DEV_URL.exec(props.b.output || '')?.[0]?.replace('0.0.0.0', 'localhost') : undefined);
   return (
     <div class="tool" data-s={props.b.status} data-v={props.b.verb} classList={{ open: open() }}>
-      <button class="tool-h" disabled={!more()} aria-expanded={more() ? open() : undefined} onClick={() => { if (!more()) return; setEver(true); setOpen(!open()); }}>
+      <button class="tool-h" aria-expanded={more() ? open() : undefined} onClick={() => { if (!more()) return; setEver(true); setOpen(!open()); }}>
         <span class="wc-tic" data-s={props.b.status}><Show when={props.b.status === 'running'} fallback={<Dynamic component={I()} size={15} />}><Icon.spin /></Show></span>
         <b>{props.b.verb}</b>
         <Show when={props.b.arg}><span class="arg">{props.b.arg}</span></Show>
@@ -113,10 +113,9 @@ function Tool(props: { b: Block & { kind: 'tool' }; root?: string }) {
           <span class="diff"><Show when={props.b.add}><ins>+{props.b.add}</ins></Show><Show when={props.b.del}><del>−{props.b.del}</del></Show></span>
         </Show>
         <span class="tool-sp" />
-        <span class="run-state">{props.b.status === "running" ? "Running" : props.b.status === "error" ? "Failed" : "Done"}</span>
         <Show when={more()}><span class="tool-chev"><Icon.down /></span></Show>
       </button>
-      <Show when={!open() && summary(props.b)}><div class="tool-sum"><span class="tree"><Icon.tree /></span>{summary(props.b)}</div></Show>
+      <Show when={summary(props.b)}><div class="tool-sum"><span class="tree"><Icon.tree /></span>{summary(props.b)}</div></Show>
       <Thumbs paths={img()} />
       <Show when={dev()}>{(u) => <button class="chip-btn" onClick={() => openBrowser(u())}><Icon.globe /> Preview {u().replace(/^https?:\/\//, '')}</button>}</Show>
       <div class="collapse" classList={{ open: open() }}><div>
@@ -197,13 +196,13 @@ function stepsSummary(items: Block[]): string {
     const v = String(b.verb || '').toLowerCase();
     const k = /write|create/.test(v) ? 'created' : /edit|update|patch/.test(v) ? 'edited' : /bash|run|shell|command/.test(v) ? 'cmd' : /read|view/.test(v) ? 'read' : /search|grep|glob|find|list/.test(v) ? 'search' : /fetch|web|browse|navigate/.test(v) ? 'web' : 'tool';
     n[k] = (n[k] || 0) + 1;
-    if ((k === 'created' || k === 'edited' || k === 'read') && b.arg) files.push(String(b.arg).split(/[\\/]/).pop()!);
+    if ((k === 'created' || k === 'edited') && b.arg) files.push(String(b.arg).split(/[\\/]/).pop()!);
   }
   const pl = (c: number, one: string, many: string) => (c === 1 ? one : `${c} ${many}`);
   const bits: string[] = [];
   if (n.created) bits.push('created ' + (n.created === 1 && files[0] ? files[0] : `${n.created} files`));
   if (n.edited) bits.push('edited ' + (n.edited === 1 && !n.created && files[0] ? files[0] : `${n.edited} files`));
-  if (n.read) bits.push('read ' + pl(n.read, files[0] && n.created === undefined && n.edited === undefined ? files[0] : 'a file', 'files'));
+  if (n.read) bits.push('read ' + pl(n.read, 'a file', 'files'));
   if (n.search) bits.push(n.search === 1 ? 'searched' : `searched ${n.search} times`);
   if (n.cmd) bits.push('ran ' + pl(n.cmd, 'a command', 'commands'));
   if (n.web) bits.push('browsed ' + pl(n.web, 'a page', 'pages'));
@@ -219,8 +218,8 @@ function Steps(props: { items: Block[]; live: boolean; root?: string }) {
   const failed = () => props.items.some((b: any) => b.status === 'error');
   return (
     <div class="steps" classList={{ open: open() || running(), err: failed() }}>
-      <button class="steps-h" aria-expanded={open() || running()} onClick={() => setOpen(!open())}>
-        <span>{stepsSummary(props.items)}</span><Show when={failed()}><strong class="run-state">Failed</strong></Show>
+      <button class="steps-h" onClick={() => setOpen(!open())}>
+        <span>{stepsSummary(props.items)}</span>
         <Show when={running()}><i class="steps-dot" /></Show>
         <span class="steps-chev"><Icon.down /></span>
       </button>
@@ -332,22 +331,17 @@ const ACTIONS: Record<string, string> = {
 };
 function Ask(props: { sid: string; p: Permission }) {
   const what = () => ACTIONS[props.p.action] || props.p.action.replace(/[_.]/g, ' ');
-  const res = () => (props.p.resources || []).filter(Boolean).map(r => r === '*' ? 'All resources (*)' : r);
-  const [pending, setPending] = createSignal(false);
-  const pick = async (d: 'once' | 'always' | 'reject') => {
-    if (pending()) return;
-    setPending(true);
-    try { await answer(props.sid, props.p.id, d); } finally { setPending(false); }
-  };
+  const res = () => props.p.resources.filter((r) => r && r !== '*');
+  const pick = (d: 'once' | 'always' | 'reject') => answer(props.sid, props.p.id, d);
   return (
     <div class="ask" role="alertdialog" aria-label="Permission needed">
       <div class="ask-h"><Icon.shield /><b>{what()}?</b></div>
       <Show when={props.p.message}><div class="ask-m">{props.p.message}</div></Show>
       <Show when={res().length}><pre class="ask-r">{res().slice(0, 6).join('\n')}{res().length > 6 ? `\n… ${res().length - 6} more` : ''}</pre></Show>
       <div class="ask-b">
-        <button class="btn primary" disabled={pending()} onClick={() => pick('once')}>Allow once</button>
-        <Show when={props.p.save?.length}><button class="btn" disabled={pending()} onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
-        <button class="btn" disabled={pending()} onClick={() => pick('reject')}>Deny</button>
+        <button class="btn primary" onClick={() => pick('once')} ref={(el) => queueMicrotask(() => el.focus())}>Allow once</button>
+        <Show when={props.p.save?.length}><button class="btn" onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
+        <button class="btn" onClick={() => pick('reject')}>Deny</button>
       </div>
     </div>
   );

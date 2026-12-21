@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
 export default defineConfig({
   plugins: [solid()],
-  define: { __V: JSON.stringify(process.env.npm_package_version || '1.4.0') },
+  define: { __V: JSON.stringify(process.env.npm_package_version || '1.3.2') },
   clearScreen: false,
-  server: { port: 1420, strictPort: true, watch: { ignored: ['**/src-tauri/target/**'] } },
+  server: { port: 1420, strictPort: true },
   build: { target: 'es2022', cssMinify: true, reportCompressedSize: false, rollupOptions: { input: { main: 'index.html', pet: 'pet.html' } } },
 });

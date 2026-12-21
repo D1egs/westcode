@@ -54,7 +54,6 @@ export function contextTokens(sid: string) {
   const c = ctxCache.get(sid);
   if (c && c.len === all.length && Date.now() - c.at < 2000) return c.n;
   const v = countTokens(sid);
-  if (ctxCache.size >= 128) ctxCache.delete(ctxCache.keys().next().value!);
   ctxCache.set(sid, { at: Date.now(), len: all.length, n: v });
   return v;
 }

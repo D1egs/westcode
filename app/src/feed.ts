@@ -8,7 +8,7 @@ import type { RawPart } from './api';
 export type Block =
   | { kind: 'text'; text: string }
   | { kind: 'thought'; text: string; ms?: number }
-  | { kind: 'tool'; key: string; verb: string; arg: string; status: 'running' | 'done' | 'error'; output: string; detail?: string; add: number; del: number; patch?: Hunk[]; content?: string; cmd?: string }
+  | { kind: 'tool'; key: string; verb: string; arg: string; status: 'running' | 'done' | 'error'; output: string; add: number; del: number; patch?: Hunk[]; content?: string; cmd?: string }
   | { kind: 'todos'; key: string; items: Todo[] };
 
 export type Todo = { text: string; status: 'pending' | 'in_progress' | 'completed' };
@@ -159,7 +159,6 @@ function splitReasoning(text: string, live: boolean, base: string, out: Block[],
 function tidy(b: Block) {
   if (b.kind !== 'tool' || !b.output) return;
   if (b.status === 'error') return;
-  if (['Read','List','Search'].includes(b.verb)) b.detail = b.output;
   if (b.verb === 'Read') b.output = `Read ${b.output.split('\n').length} lines`;
   else if (b.verb === 'List' || b.verb === 'Search') { const n = b.output.split('\n').filter(Boolean).length; b.output = `Found ${n} ${n === 1 ? 'result' : 'results'}`; }
 }
