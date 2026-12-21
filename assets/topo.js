@@ -36,10 +36,11 @@ void main(){
   let mx = 0, my = 0, tx = 0, ty = 0, ma = 0, tma = 0;
   addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; tma = 1; }, { passive: true });
   document.addEventListener('pointerleave', () => (tma = 0));
-  const t0 = performance.now() - 40000; let raf = 0;
+  let t = 64, last = performance.now(), rush = 0; let raf = 0;
+  addEventListener('era', () => (rush = 1));
   const frame = (now) => {
     mx += (tx - mx) * .06; my += (ty - my) * .06; ma += (tma - ma) * .04;
-    gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uT, (now - t0) / 1000 * 1.6);
+    gl.uniform2f(uRes, cv.width, cv.height); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; rush *= Math.exp(-dt * 1.7); t += dt * (1.6 + rush * 70); gl.uniform1f(uT, t);
     gl.uniform2f(uM, mx, my); gl.uniform1f(uMA, ma);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!CALM) raf = requestAnimationFrame(frame);

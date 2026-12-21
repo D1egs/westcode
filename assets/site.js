@@ -26,7 +26,7 @@
   const fmtNum = (n) => n.toLocaleString(DE ? 'de-DE' : 'en-US');
   const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
   const getReleases = async () => {
-    const KEY = 'wc-releases';
+    const KEY = 'wc-releases-2';
     try { const c = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (c && Date.now() - c.t < 6e5) return c.d; } catch (e) {}
     const r = await fetch('https://api.github.com/repos/D1egs/westcode/releases', { headers: { Accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error(r.status);
@@ -70,7 +70,7 @@
   const needInfo = document.querySelector('[data-ver],[data-dls],#releases');
   if (needInfo) getReleases().then((rels) => {
     rels = rels.filter((r) => !r.draft);
-    const latest = rels.find((r) => !r.prerelease) || rels[0];
+    const latest = rels.find((r) => (r.assets || []).some(isExe)) || rels[0]; // newest first, early versions included
     if (!latest) return;
     const exe = (latest.assets || []).find(isExe);
     document.querySelectorAll('[data-ver]').forEach((el) => (el.textContent = latest.tag_name || latest.name || el.textContent));
