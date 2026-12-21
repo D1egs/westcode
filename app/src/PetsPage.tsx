@@ -1,5 +1,5 @@
 // Pets: pick a pet and set how it behaves. The pet itself is public/pet/pet.js.
-import { createSignal, For, onMount } from 'solid-js';
+import { createSignal, For, onMount, onCleanup } from 'solid-js';
 import './pets-page.css';
 
 type P = { id: string; name: string; custom?: boolean };
@@ -17,7 +17,13 @@ export default function PetsPage() {
   const [px, setPx] = createSignal(get('pixel') === '1');
   const [say, setSay] = createSignal(get('say') !== '0');
   const [desk, setDesk] = createSignal(get('desk') === '1');
-  onMount(() => { const t = setInterval(() => { if (api()) { setList(api().list()); clearInterval(t); } }, 200); });
+  onMount(() => {
+    if (api()) { setList(api().list()); return; }
+    const timer = setInterval(() => {
+      if (api()) { setList(api().list()); clearInterval(timer); }
+    }, 200);
+    onCleanup(() => clearInterval(timer));
+  });
   const Tg = (p: { label: string; v: () => boolean; set: (b: boolean) => void }) => (
     <label class="pp-row"><span>{p.label}</span><input type="checkbox" checked={p.v()} onChange={(e) => p.set(e.currentTarget.checked)} /></label>
   );

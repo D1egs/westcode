@@ -18,11 +18,11 @@ export function Picker(props: {
   // matches, with "Recent" on top when not searching
   const rows = createMemo(() => {
     const t = term();
-    const hit = (i: Item) => !t || `${i.label} ${i.sub || ''} ${i.group || ''}`.toLowerCase().includes(t);
+    const hit = (i: Item) => !t || `${i.id} ${i.label} ${i.sub || ''} ${i.group || ''}`.toLowerCase().includes(t);
     const items = props.items.filter(hit);
     if (t || !props.recent) return items;
     const rec = recentOf(props.recent).map((id) => props.items.find((i) => i.id === id)).filter(Boolean) as Item[];
-    return rec.length > 1 ? [...rec.map((i) => ({ ...i, group: 'Recent' })), ...items] : items;
+    return rec.length ? [...rec.map((i) => ({ ...i, group: 'Recent', sub: i.group })), ...items.filter(i => !rec.includes(i))] : items;
   });
   const choose = (i?: Item) => { if (!i) return; remember(props.recent, i.id); props.onPick(i.id); };
   const move = (d: number) => {
@@ -39,9 +39,9 @@ export function Picker(props: {
   };
   const down = (e: MouseEvent) => { if (!box.contains(e.target as Node)) props.onClose(); };
   onMount(() => {
-    setTimeout(() => document.addEventListener('mousedown', down));
+    document.addEventListener('mousedown', down);
     if (props.search === false) document.addEventListener('keydown', key, true);
-    const i = rows().findIndex((r) => r.id === props.value && r.group !== 'Recent'); if (i > 0) setAt(i);
+    const i = rows().findIndex((r) => r.id === props.value); if (i > 0) { setAt(i); queueMicrotask(() => list?.querySelector<HTMLElement>('.at')?.scrollIntoView({block:'nearest'})); }
   });
   onCleanup(() => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key, true); });
   return (
@@ -53,12 +53,12 @@ export function Picker(props: {
         <For each={rows()} fallback={<div class="pk-empty">{props.empty || 'Nothing matches'}</div>}>{(i, n) => (
           <>
             <Show when={i.group && i.group !== rows()[n() - 1]?.group}><div class="pk-g">{i.group}</div></Show>
-            <button class="pk-i" data-i={n()} role="option" aria-selected={n() === at()} classList={{ at: n() === at(), on: i.id === props.value && i.group !== 'Recent' }}
+            <button class="pk-i" data-i={n()} role="option" aria-selected={n() === at()} classList={{ at: n() === at(), on: i.id === props.value }}
               onMouseMove={() => setAt(n())} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)}>
               <Show when={i.lead}>{i.lead!()}</Show>
               <span class="pk-t"><b style={i.style}>{i.label}</b><Show when={i.sub}><small>{i.sub}</small></Show></span>
               <Show when={i.hint}><kbd>{i.hint}</kbd></Show>
-              <Show when={i.id === props.value && i.group !== 'Recent'}><Icon.check /></Show>
+              <Show when={i.id === props.value}><Icon.check /></Show>
             </button>
           </>
         )}</For>

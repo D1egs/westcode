@@ -63,7 +63,7 @@ function ChatRow(props: { s: Session; group?: boolean }) {
   const live = () => !!state.live[props.s.id];
   const asks = () => (state.perms[props.s.id] || []).length > 0;
   return (
-    <div class="row-chat" classList={{ on: state.active === props.s.id, open: menu(), grp: !!props.group }} onClick={() => !editing() && open(props.s.id)} title={titleOf(props.s)}>
+    <div class="row-chat" role="button" tabIndex={0} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(props.s.id); } }} classList={{ on: state.active === props.s.id, open: menu(), grp: !!props.group }} onClick={() => !editing() && open(props.s.id)} title={titleOf(props.s)}>
       <Show when={editing()} fallback={<span class="t">{titleOf(props.s)}</span>}>
         <input class="rename" value={titleOf(props.s)} ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })}
           onClick={(e) => e.stopPropagation()}
@@ -144,7 +144,7 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
     return [...by.entries()].sort((a, b) => Number(!!meta[b[0]]?.pinned) - Number(!!meta[a[0]]?.pinned) || (b[1][0]?.time.updated || 0) - (a[1][0]?.time.updated || 0));
   });
   const shown = createMemo(() => groups().filter(([d]) => !(meta[d] as any)?.hidden || d === state.project));
-  const recents = createMemo(() => groups().flatMap(([, l]) => l).sort((a, b) => b.time.updated - a.time.updated).slice(0, 40));
+  const recents = createMemo(() => shown().flatMap(([dir, l]) => dir ? l.slice(5) : l).sort((a, b) => b.time.updated - a.time.updated).slice(0, 40));
   const openFolder = async () => {
     const dir = await invoke<string | null>('pick_folder', { start: state.project || null });
     if (dir) { if ((meta[dir] as any)?.hidden) saveMeta(dir, { ...metaOf(dir), hidden: false } as any); setProject(dir); open(null); }
@@ -164,7 +164,7 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
         </div>
       </div>
       <div class="brand-row">
-        <span class="brand">WestCode</span>
+        <span class="brand"><svg width="23" height="19" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M0 3h4l3 10 3-8h4l3 8 3-10h4l-5 15h-4l-3-8-3 8H5z"/></svg> WestCode</span>
         <button class="dots" title="Open a folder" aria-label="Open a folder" onClick={openFolder}><FolderPlus size={15} /></button>
         <button class="dots" title="Search (Ctrl+K)" aria-label="Search" onClick={props.onSearch}><SearchIc size={15} /></button>
         <Show when={more()}>
@@ -184,8 +184,10 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
       </nav>
       <div class="chats">
         <For each={shown().filter(([d]) => d)}>{([dir, list]) => <Group dir={dir} list={list.slice(0, 5)} />}</For>
-        <div class="sec-h"><span>Recents</span></div>
+        <Show when={recents().length || !shown().length}>
+        <div class="sec-h"><span>Other chats</span></div>
         <For each={recents()} fallback={<div class="empty">No chats yet</div>}>{(s) => <Row s={s} />}</For>
+        </Show>
       </div>
       <div class="me-row">
         <button class="me" onClick={() => setMe(!me())}>

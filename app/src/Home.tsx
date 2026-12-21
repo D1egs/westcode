@@ -6,29 +6,19 @@ import { state, projects, setProject } from './store';
 import { baseName } from './api';
 import { Pop } from './Sidebar';
 
-const LINES: [string, string, string][] = [
-  ['What should we build in ', '?', 'What should we build?'],
-  ["What's next for ", '?', "What's next?"],
-  ['Ready when you are in ', '.', 'Ready when you are.'],
-  ['What are we making in ', ' today?', 'What are we making today?'],
-  ['Pick up where you left off in ', '?', 'Where should we start?'],
-  ['What needs fixing in ', '?', 'What needs fixing?'],
-  ['Got an idea for ', '?', 'Got an idea?'],
-  ['Let\'s ship something in ', '.', "Let's ship something."],
-  ['What should ', ' do next?', 'What should we make next?'],
-  ['Saddle up: what\'s the plan for ', '?', "Saddle up: what's the plan?"],
-];
-
-export function HomeTitle(props: { season?: string }) {
-  const name = () => (state.project ? baseName(state.project) : '');
-  // a different opener each time the home screen shows
-  const pick = LINES[Math.floor(Math.random() * LINES.length)];
-  return <h1>{props.season || (name() ? <>{pick[0]}<span class="h-proj">{name()}</span>{pick[1]}</> : pick[2])}</h1>;
+export function HomeTitle() {
+  const name = () => baseName(state.project || state.sessions[0]?.location?.directory || '');
+  return <div class="workspace-heading">
+    <div class="workspace-label" classList={{ready:state.online}} role="status">{state.online ? 'Connected' : 'Connecting'} · {state.agent === 'chat' ? 'Chat' : state.agent === 'plan' ? 'Plan' : 'Code'}</div>
+    <h1 title={name()}>{name() || 'New workspace'}</h1>
+    <button onClick={() => dispatchEvent(new CustomEvent('oc:search'))}>Search chats <kbd>Ctrl K</kbd></button>
+  </div>;
 }
 
 export function HomeContext() {
   const [menu, setMenu] = createSignal(false);
-  const [branch] = createResource(() => state.project || null, (dir) => invoke<string | null>('git_branch', { dir }).catch(() => null));
+  const folder = () => state.project || state.sessions[0]?.location?.directory || '';
+  const [branch] = createResource(() => folder() || null, (dir) => invoke<string | null>('git_branch', { dir }).catch(() => null));
   const pick = async () => {
     setMenu(false);
     const dir = await invoke<string | null>('pick_folder', { start: state.project || null });
@@ -37,14 +27,14 @@ export function HomeContext() {
   return (
     <div class="home-ctx">
       <div class="hc-wrap">
-        <button class="hc" onClick={() => setMenu(!menu())} title={state.project || 'Pick a folder to work in'}>
-          <Folder size={14} /><span>{state.project ? baseName(state.project) : 'No folder'}</span><ChevronDown size={13} />
+        <button class="hc" onClick={() => setMenu(!menu())} title={folder() || 'Pick a folder to work in'}>
+          <Folder size={14} /><span>{folder() ? baseName(folder()) : 'No folder'}</span><ChevronDown size={13} />
         </button>
         <Show when={menu()}>
           <Pop class="hc-menu" onClose={() => setMenu(false)}>
             <For each={projects()}>{(d) => (
               <button class="menu-i" onClick={() => { setMenu(false); setProject(d); }} title={d}>
-                <Folder size={14} /><span>{baseName(d)}</span><Show when={d === state.project}><Check size={14} /></Show>
+                <Folder size={14} /><span>{baseName(d)}</span><Show when={d === folder()}><Check size={14} /></Show>
               </button>
             )}</For>
             <hr class="pop-sep" />

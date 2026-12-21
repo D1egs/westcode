@@ -1,6 +1,6 @@
 // Small agent widgets: queued messages above the composer, context meter, git branch.
 import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
-import { state } from './store';
+import { state, currentModel } from './store';
 import { Icon } from './icons';
 import { listInbox, cancelInbox, inboxText, contextTokens, compact, gitBranches, type InboxItem } from './agentx';
 import { latestTodos } from './feed';
@@ -9,7 +9,7 @@ export function Queue() {
   const [items, setItems] = createSignal<InboxItem[]>([]);
   const load = async () => { const sid = state.active; setItems(sid ? (await listInbox(sid)).filter((x) => inboxText(x)) : []); };
   // only worth asking while a turn runs (that's when messages queue up)
-  const t = setInterval(() => { if (!document.hidden && state.active && state.live[state.active]) load(); else if (items().length) load(); }, 3000);
+  const t = setInterval(() => { if (!document.hidden && state.active && (state.live[state.active] || items().length)) load(); }, 3000);
   load(); onCleanup(() => clearInterval(t));
   return (
     <Show when={items().length}>
@@ -24,23 +24,36 @@ export function Queue() {
   );
 }
 
-const LIMIT = 128_000;
+
 export function ContextMeter() {
   const used = () => (state.active ? contextTokens(state.active) : 0);
-  const p = () => Math.min(1, used() / LIMIT);
+  const limit = createMemo(() => {
+    const m = currentModel();
+    return state.models.find(x => x.providerID === m?.providerID && x.id === m?.id)?.limit?.context;
+  });
+  const p = () => Math.min(1, used() / (limit() || 128_000));
   const [open, setOpen] = createSignal(false);
-  const close = () => setOpen(false); addEventListener('click', close); onCleanup(() => removeEventListener('click', close));
+  const close = () => setOpen(false);
+  const escape = (e: KeyboardEvent) => {
+    if (open() && e.key === 'Escape') { e.stopPropagation(); close(); }
+  };
+  addEventListener('click', close);
+  document.addEventListener('keydown', escape, true);
+  onCleanup(() => {
+    removeEventListener('click', close);
+    document.removeEventListener('keydown', escape, true);
+  });
   const fmt = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
   return (
     <Show when={state.active && used() > 0}>
       <div class="ctx-wrap">
-        <button class="ctx" classList={{ warn: p() > 0.7 }} title="Context used" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}>
+        <button class="ctx" aria-expanded={open()} classList={{ warn: p() > 0.7 }} title="Estimated context usage" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}>
           <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /><circle cx="10" cy="10" r="8" class="v" style={{ 'stroke-dasharray': `${p() * 50.3} 50.3` }} /></svg>
-          <span>{Math.round(p() * 100)}%</span>
+          <span>≈{Math.round(p() * 100)}%</span>
         </button>
         <Show when={open()}>
           <div class="ctx-pop" onClick={(e) => e.stopPropagation()}>
-            <div class="ctx-line"><span>Context</span><b>{fmt(used())} / {fmt(LIMIT)}</b></div>
+            <div class="ctx-line"><span>Estimated context</span><b>{fmt(used())} / {fmt(limit() || 128_000)}</b></div>
             <div class="ctx-bar"><i style={{ width: `${p() * 100}%` }} /></div>
             <button class="ctx-compact" onClick={() => { setOpen(false); compact(state.active!); }}>Compact</button>
           </div>

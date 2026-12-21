@@ -532,7 +532,10 @@
       if (agent === 'work') { if (st !== 'work') set('work', 1e9); }
       else if (agent && now < agentUntil) { if (st !== agent) set(agent, agentUntil - now); }
       else { if (agent) { agent = null; decide(); } if (st === 'work') decide(); if (now > until) decide(); }
-      const max = innerWidth - G * SCALE - 8;
+      // Keep the dock's send and attachment controls reachable while chatting.
+      const rail = !DESK && document.querySelector('.dock') && document.querySelector('.sidebar');
+      const max = Math.max(minX(), (rail ? rail.clientWidth - 44 : innerWidth) - G * SCALE - 8);
+      if (rail && y < 100) x = Math.min(x, max);
       if (st === 'walk' || st === 'zoomies') {
         x += dir * (st === 'zoomies' ? 4.5 : 1.6); lastMove = now;
         if (x < minX()) { x = minX(); dir = 1; } if (x > max) { x = max; dir = -1; }
@@ -575,7 +578,8 @@
     const html = `<b>${sayLive ? '<i class="ocm-dots"><s></s><s></s><s></s></i>' : '✓'} ${sayEsc(head)}</b><p>${sayEsc(tail)}${sayLive ? '<span class="ocm-caret"></span>' : ''}</p>`;
     if (sayEl.dataset.h !== html) { sayEl.innerHTML = html; sayEl.dataset.h = html; }
     const petH = SP.img ? (SP.size || 220) : 64, w = sayEl.offsetWidth || 240;
-    const left = Math.max(6, Math.min(innerWidth - w - 6, x + G - w / 2));
+    const rail = !DESK && document.querySelector('.dock') && document.querySelector('.sidebar');
+    const left = Math.max(6, Math.min((rail ? rail.clientWidth : innerWidth) - w - 6, x + G - w / 2));
     sayEl.style.transform = `translate(${Math.round(left)}px, ${-Math.round(y + petH + 4)}px)`;
   }
   let timer = null;

@@ -1,5 +1,5 @@
 import { Dynamic } from 'solid-js/web';
-﻿import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+﻿import { createEffect, untrack, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { ArtifactsButton } from './Artifact';
 import { ask } from './dialog';
 import { Queue, ContextMeter, PinnedTodos } from './AgentBits';
@@ -77,16 +77,27 @@ function ModelPicker() {
   const cur = () => currentModel();
   const label = () => { const c = cur(); return c ? cleanName(state.models.find((m) => m.id === c.id && m.providerID === c.providerID)?.name || c.id) : 'Model'; };
   const items = createMemo((): Item[] => state.models.map((m) => ({
-    id: `${m.providerID}/${m.id}`, label: cleanName(m.name), group: provName(m.providerID), lead: () => <ProvIcon p={m.providerID} m={m.id} />,
+    id: `${m.providerID}/${m.id}`, label: cleanName(m.name), group: provName(m.providerID), hint: m.limit?.context ? m.limit.context >= 1e6 ? +(m.limit.context / 1e6).toFixed(2) + 'M' : Math.round(m.limit.context / 1000) + 'k' : undefined, lead: () => <ProvIcon p={m.providerID} m={m.id} />,
   })));
   let chipEl!: HTMLButtonElement;
   const [down, setDown] = createSignal(false);
-  const openIt = () => { if (!state.models.length) loadModels(1); setDown((chipEl?.getBoundingClientRect().top ?? 999) < 440); setOpen(true); };
+  const position = () => {
+    const rect = chipEl.getBoundingClientRect();
+    const below = innerHeight - rect.bottom;
+    setDown(below >= rect.top);
+    chipEl.parentElement?.style.setProperty('--picker-room', Math.max(70, Math.max(rect.top, below) - 70) + 'px');
+  };
+  const openIt = () => { if (!state.models.length) loadModels(1); position(); setOpen(true); };
+  createEffect(() => {
+    if (!open()) return;
+    window.addEventListener('resize', position);
+    onCleanup(() => window.removeEventListener('resize', position));
+  });
   onMount(() => addEventListener('oc:model', openIt));
   onCleanup(() => removeEventListener('oc:model', openIt));
   return (
     <div class="picker">
-      <button class="chip model-chip" ref={chipEl} onClick={() => (open() ? setOpen(false) : openIt())}><Show when={cur()}>{(c) => <ProvIcon p={c().providerID} m={c().id} />}</Show>{label()}<Icon.down /></button>
+      <button class="chip model-chip" ref={chipEl} aria-expanded={open()} aria-haspopup="listbox" title={cur() ? provName(cur()!.providerID) + " / " + cur()!.id : "Select model"} onClick={() => (open() ? setOpen(false) : openIt())}><Show when={cur()}>{(c) => <ProvIcon p={c().providerID} m={c().id} />}</Show>{label()}<Icon.down /></button>
       <Show when={open()}>
         <Picker class={(down() ? 'pk-down' : 'pk-up') + ' model-pk'} items={items()} value={cur() ? `${cur()!.providerID}/${cur()!.id}` : ''} recent="model" placeholder={`Search ${state.models.length} models`}
           empty={state.models.length ? 'No model matches' : 'Loading models…'}
@@ -108,10 +119,10 @@ const provName = (p: string) => PROV[p] || p.replace(/[-_]live$/, '').replace(/(
 export const cleanName = (n: string) => n.replace(/\s*\((?:freebuff|free)\)\s*$/i, '').replace(/\s+free$/i, '').trim() || n;
 
 export const PERM_MODES = [
-  { id: 'manual', name: 'Ask first', note: 'Ask before every edit and command', color: '#a1a1aa' },
-  { id: 'edits', name: 'Accept edits', note: 'Edit files freely, ask before commands', color: '#5fb7ff' },
-  { id: 'auto', name: 'Auto', note: 'Do everything, ask only for risky commands', color: '#4fe0a8' },
-  { id: 'bypass', name: 'Bypass', note: 'Never ask. Use with care', color: '#ff5d6c' },
+  { id: 'manual', name: 'Manual', note: 'Review every request sent by the backend. The backend decides which actions require approval.', color: '#a1a1aa' },
+  { id: 'edits', name: 'Accept edits', note: 'Approve edit requests and review command requests', color: '#5fb7ff' },
+  { id: 'auto', name: 'Auto', note: 'Review requests that WestCode flags as risky', color: '#4fe0a8' },
+  { id: 'bypass', name: 'Bypass', note: 'Approve all incoming requests. Use with care', color: '#ff5d6c' },
 ] as const;
 type PermId = (typeof PERM_MODES)[number]['id'];
 
@@ -140,6 +151,14 @@ function PermChip() {
   );
 }
 
+// Drafts stay in memory and never cross project boundaries.
+type Draft = { text: string; files: string[] };
+const drafts = new Map<string, Draft>();
+function saveDraft(key: string, value: Draft) {
+  drafts.delete(key);
+  if (value.text || value.files.length) drafts.set(key, value);
+  if (drafts.size > 64) drafts.delete(drafts.keys().next().value!);
+}
 export function Composer() {
   const [text, setText] = createSignal('');
   const [files, setFiles] = createSignal<string[]>([]);
@@ -154,16 +173,17 @@ export function Composer() {
   const watchAt = () => {
     const before = ta.value.slice(0, ta.selectionStart);
     const m = /(?:^|\s)@([^\s@]*)$/.exec(before);
-    if (!m || !state.project) { setAt(null); return; }
+    ++seek;
+    if (!m || !root()) { setAt(null); return; }
     setAt(m[1]);
-    const n = ++seek;
-    setTimeout(async () => { if (n !== seek) return; const r = await invoke<string[]>('list_files', { root: state.project, q: m[1] }).catch(() => []); if (n === seek) setFound(r); }, 90);
+    const n = seek;
+    setTimeout(async () => { if (n !== seek) return; const r = await invoke<string[]>('list_files', { root: root(), q: m[1] }).catch(() => []); if (n === seek) setFound(r); }, 90);
   };
   const mention = (rel: string) => {
     const pos = ta.selectionStart, before = ta.value.slice(0, pos), after = ta.value.slice(pos);
     const start = before.lastIndexOf('@');
     put(before.slice(0, start) + '@' + rel + ' ' + after);
-    add([state.project.replace(/[\\/]$/, '') + '/' + rel]);
+    add([root().replace(/[\\/]$/, '') + '/' + rel]);
     setAt(null);
   };
   const [thumbMap, setThumbMap] = createSignal<Record<string, string>>({});
@@ -171,6 +191,22 @@ export function Composer() {
   let ta!: HTMLTextAreaElement;
   const live = () => (state.active ? state.live[state.active] : undefined);
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 280) + 'px'; };
+  const root = () => state.sessions.find(x => x.id === state.active)?.location?.directory || state.project || state.sessions[0]?.location?.directory || '';
+  const draftKey = () => state.active || 'new:' + state.project;
+  let current = '';
+  const stash = () => { if (current) saveDraft(current, { text: text(), files: files() }); };
+  createEffect(() => {
+    const key = draftKey();
+    untrack(() => {
+      if (key === current) return;
+      stash();
+      current = key;
+      const d = drafts.get(key);
+      setText(d?.text || ''); setFiles(d?.files || []); setThumbMap({});
+      ++seek; setAt(null); setFound([]);
+      queueMicrotask(fit);
+    });
+  });
   const add = (paths: string[]) => {
     setFiles((l) => [...l, ...paths.filter((p) => !l.includes(p))].slice(0, 10));
     for (const p of paths) if (isImage(p) && !thumbs.get(p)) preview(p).then((r) => r.data && thumbs.set(p, r.data)).catch(() => {});
@@ -246,7 +282,16 @@ export function Composer() {
     setText('');
     setFiles([]);
     queueMicrotask(fit);
-    send(body, f, opts);
+    const origin = current;
+    drafts.delete(origin);
+    send(body, f, { ...opts, onFailure: sid => {
+      const key = sid || origin;
+      const event = new CustomEvent('oc:draft-restored', { cancelable: true, detail: { key, text: t, files: f } });
+      if (dispatchEvent(event)) {
+        const d = drafts.get(key);
+        saveDraft(key, { text: [t, d?.text].filter(Boolean).join('\n'), files: [...new Set([...f, ...(d?.files || [])])] });
+      }
+    }});
   };
   const onKey = (e: KeyboardEvent) => {
     const list = matches();
@@ -273,8 +318,18 @@ export function Composer() {
   // reply widgets drop text into the composer
   const onInsert = (e: Event) => { const d = (e as CustomEvent).detail; if (d && typeof d === 'object') { put(String(d.text || '')); return; } const t = String(d || ''); put((text().trim() ? text().trimEnd() + ' ' : '') + t); };
   // files dragged in from Explorer arrive as paths through the webview
+  let disposed = false;
+  const restore = (e: Event) => {
+    const d = (e as CustomEvent<Draft & { key: string }>).detail;
+    if (current !== d.key) return;
+    e.preventDefault();
+    setText([d.text, text()].filter(Boolean).join('\n'));
+    add(d.files);
+    queueMicrotask(fit);
+  };
   let unDrop: (() => void) | undefined;
   onMount(() => {
+    addEventListener('oc:draft-restored', restore);
     document.addEventListener('keydown', onEsc); ta.focus();
     addEventListener('oc:slash', onSlash); addEventListener('oc:perm', onPerm); addEventListener('oc:insert', onInsert); addEventListener('oc:note', onSwarm); addEventListener('oc:attach', onAttach);
     getCurrentWebview().onDragDropEvent((e) => {
@@ -282,9 +337,10 @@ export function Composer() {
       if (t === 'enter' || t === 'over') setDrop(true);
       else if (t === 'leave') setDrop(false);
       else if (t === 'drop') { setDrop(false); add(e.payload.paths); ta.focus(); }
-    }).then((u) => { unDrop = u; });
+    }).then((u) => { if (disposed) u(); else unDrop = u; });
   });
   onCleanup(() => {
+    disposed = true; ++seek; stash(); removeEventListener('oc:draft-restored', restore);
     document.removeEventListener('keydown', onEsc); unDrop?.();
     removeEventListener('oc:slash', onSlash); removeEventListener('oc:perm', onPerm); removeEventListener('oc:insert', onInsert); removeEventListener('oc:note', onSwarm); removeEventListener('oc:attach', onAttach);
   });
@@ -321,7 +377,7 @@ export function Composer() {
             )}</For>
           </div>
         </Show>
-        <textarea ref={ta} rows={1} placeholder={mode() === 'chat' ? 'Message WestCode…' : state.active ? 'Reply…' : 'How can I help?'} value={text()}
+        <textarea ref={ta} rows={1} placeholder={mode() === 'chat' ? 'Message WestCode…' : state.active ? 'Reply…' : 'Describe a task, @ a file or / for commands'} value={text()}
           onInput={(e) => { dispatchEvent(new Event('oc:typing')); setText(e.currentTarget.value); setPick(0); if (e.currentTarget.value) setSlashAll(false); fit(); watchAt(); }} onClick={watchAt} onKeyDown={onKey} onPaste={onPaste} />
         <div class="composer-bar">
           <ArtifactsButton /><button class="tb-btn clip" aria-label="Attach files" title="Attach files" onClick={attach}><Icon.clip /></button><button class="tb-btn clip" aria-label="Attach images or videos" title="Attach images, GIFs or videos" onClick={attachImages}><ImagePlus size={16} /></button><button class="tb-btn clip" classList={{ on: listening() }} aria-label="Voice input" title="Voice input (Windows voice typing, Win+H)" onClick={voice}><Mic size={16} /></button>

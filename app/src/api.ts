@@ -21,6 +21,7 @@ export type Model = {
   name: string;
   enabled?: boolean;
   status?: string;
+  limit?: { context?: number };
   variants?: { id: string }[];
 };
 
@@ -121,7 +122,7 @@ export const setModel = (sid: string, model: ModelRef) => post<unknown>(`/api/se
 
 export async function listModels(): Promise<Model[]> {
   const r = await api<{ data: Model[] }>('/api/model');
-  return (r.data || []).filter((m) => m.enabled !== false).map(({ id, providerID, name, enabled, status, variants }) => ({ id, providerID, name, enabled, status, variants }));
+  return (r.data || []).filter((m) => m.enabled !== false).map(({ id, providerID, name, enabled, status, limit, variants }) => ({ id, providerID, name, enabled, status, limit, variants }));
 }
 
 export const defaultModel = () => api<{ data: Model }>('/api/model/default').then((r) => r.data);
@@ -149,17 +150,19 @@ export function subscribe(onEvent: (e: BackendEvent) => void, onState?: (up: boo
           const { value, done } = await reader.read();
           if (done) break;
           buf += dec.decode(value, { stream: true });
+          buf = buf.replaceAll('\r\n', '\n');
           let i: number;
           while ((i = buf.indexOf('\n\n')) >= 0) {
             const chunk = buf.slice(0, i);
             buf = buf.slice(i + 2);
-            for (const line of chunk.split('\n')) {
-              if (!line.startsWith('data: ')) continue;
-              try { onEvent(JSON.parse(line.slice(6))); } catch { /* partial or non-JSON line */ }
-            }
+            const data = chunk.split('\n').filter(line => line.startsWith('data:'))
+              .map(line => line.slice(5).trimStart()).join('\n');
+            if (!data) continue;
+            try { onEvent(JSON.parse(data)); } catch { /* ignore malformed frames */ }
           }
         }
       } catch { /* dropped: retry below */ }
+      ctl?.abort();
       onState?.(false);
       if (stop) break;
       await new Promise((r) => setTimeout(r, wait));

@@ -53,7 +53,7 @@ const Launcher = lazy(() => import('./SidePane').then((m) => ({ default: m.Launc
 const SideChat = lazy(() => import('./SidePane').then((m) => ({ default: m.SideChat })));
 const Tasks = lazy(() => import('./SidePane').then((m) => ({ default: m.Tasks })));
 const Lightbox = lazy(() => import('./Lightbox'));
-(window.requestIdleCallback || ((f: () => void) => setTimeout(f, 1500)))(() => { import('./Settings'); import('./Looks'); import('./PetsPage'); });
+(window.requestIdleCallback || ((f: () => void) => setTimeout(f, 1500)))(() => { import('./Settings'); });
 
 /** a render error shows a small card instead of taking the whole window down */
 export function Safe(props: { children: JSX.Element; name?: string }) {
@@ -109,6 +109,7 @@ import './refine.css';
 import './looks.css';
 import './swarm.css';
 import './codex.css';
+import './workspace.css';
 import './skillsBoot';
 
 const win = getCurrentWindow();
@@ -138,7 +139,7 @@ function TitleBar(props: { side: boolean; onSide: () => void }) {
   );
 }
 
-const PERM_NAME: Record<string, string> = { manual: 'Ask first', edits: 'Accept edits', auto: 'Auto', bypass: 'Bypass' };
+const PERM_NAME: Record<string, string> = { manual: 'Manual', edits: 'Accept edits', auto: 'Auto', bypass: 'Bypass' };
 function StatusBar() {
   const model = () => { const m = currentModel(); return m ? state.models.find((x) => x.id === m.id && x.providerID === m.providerID)?.name || m.id : 'No model'; };
   const folder = () => (state.project ? state.project.split(/[\\/]/).pop() : 'All folders');
@@ -166,7 +167,7 @@ function App() {
   const [keys, setKeys] = createSignal(false);
   const [lb, setLb] = createSignal<{ items: LbItem[]; index: number } | null>(null);
   setActions(() => [
-    { title: 'New chat', hint: 'Ctrl N', run: () => { setSettings(null); setLooks(null); open(null); } },
+    { title: 'New chat', hint: 'Ctrl N', run: () => { setSettings(null); setLooks(null); setLib(false); open(null); } },
     { title: 'Toggle sidebar', hint: 'Ctrl B', run: toggle },
     { title: 'Files panel', hint: 'Ctrl ⇧ E', run: () => togglePanel('files') },
     { title: 'Browser panel', hint: 'Ctrl ⇧ O', run: () => togglePanel('browser') },
@@ -205,6 +206,7 @@ function App() {
     onTurnDone(() => dispatchEvent(new Event('oc:files-changed')));
     document.addEventListener('keydown', (e) => {
       if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); e.key === 'ArrowLeft' ? back() : forward(); return; }
+      if (e.key === 'Escape' && lib() && !settings() && search() === null && !e.defaultPrevented) { setLib(false); return; }
       if (!e.ctrlKey) return;
       if (e.key === '`' || e.code === 'Backquote') { e.preventDefault(); toggleTerm(); return; }
       const k = e.key.toLowerCase();
@@ -217,7 +219,7 @@ function App() {
       if (e.shiftKey && k === 'o') { e.preventDefault(); togglePanel('browser'); return; }
       if (k === '/') { e.preventDefault(); setKeys(!keys()); return; }
       if (e.shiftKey && k === 'k') { e.preventDefault(); setSettings(null); setLooks(looks() ? null : 'wallpapers'); return; }
-      if (k === 'n') { e.preventDefault(); setSettings(null); setLooks(null); open(null); }
+      if (k === 'n') { e.preventDefault(); setSettings(null); setLooks(null); setLib(false); open(null); }
       else if (k === 'b') { e.preventDefault(); toggle(); }
       else if (k === 'k') { e.preventDefault(); setSearch(search() === null ? '' : null); }
       else if (k === ',') { e.preventDefault(); setSettings(settings() ? null : 'general'); }

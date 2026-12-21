@@ -19,7 +19,7 @@ Function WcModePage
   Pop $0
   ${NSD_CreateRadioButton} 0 6u 100% 14u "Offline — no account"
   Pop $WcOffline
-  ${NSD_CreateLabel} 14u 21u 92% 22u "Everything stays on this PC. Nothing to sign up for. Best if you use WestCode on your own."
+  ${NSD_CreateLabel} 14u 21u 92% 22u "Use WestCode without an account. Online models and connected tools can still send data to their providers."
   Pop $0
   ${NSD_CreateRadioButton} 0 52u 100% 14u "Online — with an account"
   Pop $WcOnline
