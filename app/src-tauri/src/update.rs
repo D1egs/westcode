@@ -78,6 +78,11 @@ mod tests {
         assert!(!newer("v1.3.2", "2.0.0-alpha.1"));
         assert!(!newer("v2.0.0-alpha.1", "2.0.0-alpha.1"));
     }
+    #[test]
+    fn installer_names() {
+        for n in ["WestCode_2.0.0-beta.4_x64-setup.exe", "WestCode_2.0.0-beta.5_x64-installer.exe"] { assert!(super::is_installer(n)); }
+        for n in ["SHA256SUMS.txt", "westcode-engine.tar.xz", "Other_x64-setup.exe"] { assert!(!super::is_installer(n)); }
+    }
 }
 
 /// the latest release, if it is newer than this app
@@ -97,7 +102,7 @@ pub async fn update_check() -> Result<Option<Update>, String> {
         };
         let tag = v["tag_name"].as_str().unwrap_or("").to_string();
         if !newer(&tag, &cur) { return Ok(None); }
-        let asset = v["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().map_or(false, |n| n.ends_with("x64-setup.exe")));
+        let asset = v["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().map_or(false, is_installer));
         let Some(a) = asset else { return Ok(None) };
         Ok(Some(Update { version: tag.trim_start_matches('v').into(), current: cur, url: a["browser_download_url"].as_str().unwrap_or("").into(), notes: v["body"].as_str().unwrap_or("").chars().take(4000).collect(), size: a["size"].as_u64().unwrap_or(0) }))
     }).await.map_err(|e| e.to_string())?
@@ -111,10 +116,17 @@ pub async fn update_install(app: tauri::AppHandle, url: String) -> Result<(), St
     let setup = std::env::temp_dir().join("WestCode-update-setup.exe");
     let s2 = setup.clone();
     tauri::async_runtime::spawn_blocking(move || fetch(&a, &url, &s2, "update:progress")).await.map_err(|e| e.to_string())??;
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    // wait for the installer, then start the new version
-    let line = format!("start \"\" /wait \"{}\" /P & start \"\" \"{}\"", setup.display(), me.display());
-    std::process::Command::new("cmd").args(["/c", &line]).creation_flags(NO_WINDOW).spawn().map_err(|e| e.to_string())?;
+    run_setup(&setup)?;
     app.exit(0);
     Ok(())
 }
+
+/// Start the installer itself, never through cmd: Rust writes quotes as \" and cmd then tried to open "\\".
+/// /P shows only progress and closes a running WestCode, /R opens the new version when it is done.
+fn run_setup(setup: &std::path::Path) -> Result<(), String> {
+    std::process::Command::new(setup).args(["/P", "/R", "/UPDATE"]).spawn().map(|_| ()).map_err(|e| format!("could not start the installer: {e}"))
+}
+
+/// The installer in a release. Versions before beta.5 only know names ending in "x64-setup.exe" and close themselves
+/// without updating, so newer releases use another ending that those versions skip.
+fn is_installer(name: &str) -> bool { name.starts_with("WestCode_") && (name.ends_with("x64-setup.exe") || name.ends_with("x64-installer.exe")) }

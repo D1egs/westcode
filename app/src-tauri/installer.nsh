@@ -8,7 +8,10 @@ Var WcOnline
 !macroend
 
 Function WcModePage
-  ${If} $PassiveMode = 1
+  ; an update (/P) never asks. The installer's own variable for this is declared after this file, so read the switch here
+  ClearErrors
+  ${GetOptions} $CMDLINE "/P" $0
+  ${IfNot} ${Errors}
     Abort
   ${EndIf}
   ; updates keep the choice made before

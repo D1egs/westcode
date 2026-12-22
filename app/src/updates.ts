@@ -11,6 +11,7 @@ const [updating, setUpdating] = createSignal<number | null>(null); // percent wh
 const [checked, setChecked] = createSignal<string>('');
 export { update, updating, checked };
 
+const TRIED = 'oc:update-tried';
 const mb = (n: number) => (n / 1048576).toFixed(0);
 
 /** a small card while the engine downloads on first launch */
@@ -33,7 +34,8 @@ export async function checkUpdate(manual = false) {
     const u = await invoke<Update | null>('update_check');
     setUpdate(u); setChecked(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     if (!u) { if (manual) toast('WestCode is up to date'); return; }
-    if (prefs.autoUpdate && !manual) installUpdate();
+    // one automatic try per version: an update that did not take must never close WestCode again and again
+    if (prefs.autoUpdate && !manual && localStorage.getItem(TRIED) !== u.version) { localStorage.setItem(TRIED, u.version); installUpdate(); }
     else toast(`WestCode ${u.version} is available. Settings → General to update.`);
   } catch (e) { if (manual) toast(`Couldn't check for updates: ${e}`); }
 }
