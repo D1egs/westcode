@@ -26,7 +26,11 @@ export async function loadAccount() {
   document.body.append(js);
 }
 
-/** "Call me…", custom instructions and memories, for the first message of a chat */
+type Bridge = { rpc: <T>(fn: string, body: Record<string, unknown>) => Promise<T>; token: () => Promise<string | null>; uid: () => string | null; url: string; key: string };
+/** the signed-in account's line to the server, or null while signed out or offline */
+export const bridge = (): Bridge | null => { const b = (window as any).OllieCodeAccount as Bridge | undefined; return b?.uid?.() ? b : null; };
+
+/** "Call me…, custom instructions and memories, for the first message of a chat */
 export async function preamble(): Promise<string> {
   try { return (await (window as any).OllieCodeAccount?.preamble?.()) || ''; } catch { return ''; }
 }

@@ -9,7 +9,9 @@ import { Avatar } from './Avatar';
 import { ask } from './dialog';
 import { createSignal, For, onCleanup, onMount, Show, createMemo } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
-import { state, open, fail, deleting, remove, projects, setProject, forgetFolder, titleOf, rename, back, forward, canBack, canForward, agentNow, pickAgent } from './store';
+import { state, open, fail, deleting, remove, projects, setProject, forgetFolder, titleOf, rename, back, forward, canBack, canForward, agentNow, pickAgent, watch } from './store';
+import { badge, setTeamOn } from './team';
+import { isShared } from './teamGuard';
 import { baseName, type Session } from './api';
 import { Icon } from './icons';
 import { setDesigning } from './design';
@@ -18,7 +20,7 @@ import { prefs, setPref } from './prefs';
 import { exportChat } from './extras';
 import { RoleIcon } from './RoleIcon';
 import { swarmChildren, swarmsOf, laneState, laneTitle, roleOf } from './swarm';
-import { PenTool, SquarePen, Search as SearchIc, Palette, PawPrint, FolderOpen, FolderPlus, Settings as Gear, ChevronDown, LibraryBig } from 'lucide-solid';
+import { PenTool, SquarePen, Search as SearchIc, Palette, PawPrint, FolderOpen, FolderPlus, Settings as Gear, ChevronDown, LibraryBig, Users } from 'lucide-solid';
 
 function ago(t: number) {
   const s = (Date.now() - t) / 1000;
@@ -151,6 +153,7 @@ function ChatRow(props: { s: Session; group?: boolean }) {
         <RowMenu anchor={menu() as Anchor} close={() => setMenu(false)}>
           <button class="menu-i" onClick={(e) => { e.stopPropagation(); setMenu(false); setEditing(true); }}><Icon.pencil /><span>Rename</span></button>
           <button class="menu-i" onClick={(e) => { e.stopPropagation(); setMenu(false); exportChat(props.s.id).catch(fail); }}><Icon.download /><span>Export as Markdown</span></button>
+          <Show when={account.me && !isShared(props.s.id, props.s.location?.directory)}><button class="menu-i" onClick={(e) => { e.stopPropagation(); setMenu(false); const id = props.s.id; watch(id).then(() => import('./TeamPage').then((t) => t.shareChat(id))); }}><Users size={15} /><span>Share with friends</span></button></Show>
           <div class="menu-sep" /><button class="menu-i danger" onClick={(e) => { e.stopPropagation(); setMenu(false); row.focus(); const id = props.s.id; ask('Delete chat?\n\n“' + titleOf(props.s) + '” will be permanently deleted. Project files will stay on disk.', { ok: 'Delete chat', danger: true }).then(y => { if (y) remove(id); }); }}><Icon.trash /><span>Delete</span></button>
         </RowMenu>
       </Show>
@@ -212,6 +215,7 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
     for (const d of projects()) by.set(d, []);
     for (const s of state.sessions) {
       if (kids.has(s.id) && s.id !== state.active) continue;
+      if (isShared(s.id, s.location?.directory)) continue; // shared tasks live on the Team page
       if ((isSide(s.id) || /^Side chat( \(fork|$)/.test(s.title || '')) && s.id !== state.active) continue;
       // a draft nobody wrote in: default title and never updated after it was made
       if (!prefs.showEmpty && s.id !== state.active && titleOf(s) === 'New chat' && (s.time.updated - s.time.created) < 5000 && !(state.msgs[s.id] || []).length) continue;
@@ -251,6 +255,7 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
         <button onClick={() => { setDesigning(false); open(null); }} title="New chat (Ctrl+N)"><SquarePen size={16} /><span>New chat</span></button>
         <button onClick={() => { open(null); setDesigning(true); }} title="West Design: pages, screens and slides on a canvas"><PenTool size={16} /><span>Design</span></button>
         <button onClick={() => dispatchEvent(new CustomEvent('oc:library'))} title="Skills, MCP servers and vaults"><LibraryBig size={16} /><span>Library</span></button>
+        <Show when={!offline()}><button onClick={() => setTeamOn(true)} title="Friends and shared chats"><Users size={16} /><span>Team</span><Show when={badge()}><i class="q-n" aria-label={`${badge()} waiting`}>{badge() > 99 ? '99+' : badge()}</i></Show></button></Show>
       </nav>
       <div class="chats">
         <For each={shown().filter(([d]) => d)}>{([dir, list]) => <Group dir={dir} list={list} />}</For>
@@ -281,7 +286,7 @@ export function Sidebar(props: { onSettings: (tab?: string) => void; onSearch: (
             <hr class="pop-sep" />
             <button class="menu-i" onClick={() => { setMe(false); props.onSettings('accounts'); }}><Icon.link /><span>Accounts</span></button>
             <button class="menu-i" onClick={() => { setMe(false); props.onSettings('about'); }}><Icon.info /><span>About WestCode</span></button>
-            <Show when={(window as any).OllieCodeAccount}><button class="menu-i" onClick={() => { setMe(false); (window as any).OllieCodeAccount.open(); }}><Icon.swarm /><span>{account.me ? 'Friends and memory' : 'Sign in to WestCode'}</span></button></Show>
+            <Show when={(window as any).OllieCodeAccount}><button class="menu-i" onClick={() => { setMe(false); (window as any).OllieCodeAccount.open(); }}><Icon.swarm /><span>{account.me ? 'Account and memory' : 'Sign in to WestCode'}</span></button></Show>
           </Pop>
         </Show>
       </div>

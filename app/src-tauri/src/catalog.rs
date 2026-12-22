@@ -6,19 +6,36 @@ use std::path::PathBuf;
 fn cfg() -> Result<PathBuf, String> {
     Ok(PathBuf::from(std::env::var("USERPROFILE").map_err(|e| e.to_string())?).join(".config").join("opencode"))
 }
+/// WestCode's own guides. They live outside the engine's skill folder on purpose: the engine puts
+/// every skill it finds into every chat, which cost about 13,000 tokens per message.
+pub fn guides_dir() -> PathBuf { PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join(".config").join("westcode").join("skills") }
+
+/// Move guides that earlier versions put into the engine's folder. Skills the user added stay where they are.
+#[tauri::command]
+pub async fn skill_migrate(names: Vec<String>) -> usize {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(old) = cfg().map(|c| c.join("skill")) else { return 0 };
+        move_guides(&old, &guides_dir(), &names)
+    }).await.unwrap_or(0)
+}
+fn move_guides(old: &std::path::Path, new: &std::path::Path, names: &[String]) -> usize {
+    if std::fs::create_dir_all(new).is_err() { return 0; }
+    names.iter().filter(|n| safe(n).is_ok() && old.join(n).join("SKILL.md").exists() && !new.join(n).exists() && std::fs::rename(old.join(n), new.join(n)).is_ok()).count()
+}
+
 fn safe(name: &str) -> Result<(), String> {
     if name.is_empty() || name.len() > 64 || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { return Err("bad name".into()); }
     Ok(())
 }
 
-/// Install (Some(body)) or remove (None) one skill at ~/.config/opencode/skill/<name>/SKILL.md.
+/// Install (Some(body)) or remove (None) one guide at ~/.config/westcode/skills/<name>/SKILL.md.
 #[tauri::command]
 pub async fn skill_set(name: String, body: Option<String>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || skill_set_sync(name, body)).await.map_err(|e| e.to_string())?
 }
 fn skill_set_sync(name: String, body: Option<String>) -> Result<(), String> {
     safe(&name)?;
-    let dir = cfg()?.join("skill").join(&name);
+    let dir = guides_dir().join(&name);
     match body {
         Some(b) => { std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?; std::fs::write(dir.join("SKILL.md"), b).map_err(|e| e.to_string()) }
         None => { let f = dir.join("SKILL.md"); if f.exists() { std::fs::remove_file(&f).map_err(|e| e.to_string())?; } let _ = std::fs::remove_dir(&dir); Ok(()) }
@@ -31,8 +48,7 @@ pub async fn skill_list() -> Vec<String> {
     tauri::async_runtime::spawn_blocking(move || skill_list_sync()).await.unwrap_or_default()
 }
 fn skill_list_sync() -> Vec<String> {
-    let Ok(d) = cfg().map(|c| c.join("skill")) else { return vec![] };
-    std::fs::read_dir(d).map(|r| r.flatten().filter(|e| e.path().join("SKILL.md").exists()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+    std::fs::read_dir(guides_dir()).map(|r| r.flatten().filter(|e| e.path().join("SKILL.md").exists()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
 }
 
 /// Add (Some(entry)) or remove (None) one MCP server in opencode.json.
@@ -98,4 +114,20 @@ fn obsidian_vaults_sync() -> Vec<Value> {
     let Some(c) = std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { return vec![] };
     c["vaults"].as_object().map(|m| m.values().filter_map(|v| v["path"].as_str()).filter(|p| std::path::Path::new(p).exists())
         .map(|p| json!({ "name": std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), "path": p })).collect()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn moves_only_our_guides() {
+        let t = std::env::temp_dir().join(format!("wc-guides-{}", std::process::id()));
+        let (old, new) = (t.join("old"), t.join("new"));
+        for n in ["web-app", "my-own", "seo"] { std::fs::create_dir_all(old.join(n)).unwrap(); std::fs::write(old.join(n).join("SKILL.md"), n).unwrap(); }
+        std::fs::create_dir_all(new.join("seo")).unwrap();
+        let names: Vec<String> = ["web-app", "seo", "missing", "../bad"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(super::move_guides(&old, &new, &names), 1);
+        assert!(new.join("web-app").join("SKILL.md").exists() && !old.join("web-app").exists());
+        assert!(old.join("my-own").exists() && old.join("seo").exists());
+        std::fs::remove_dir_all(t).unwrap();
+    }
 }

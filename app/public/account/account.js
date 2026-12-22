@@ -1,8 +1,7 @@
 /* ==========================================================================
    OllieCode Modded - account, profile, memory, friends and chat (Supabase).
    Sign in with an email code, optional authenticator-app 2FA, a username you
-   claim once, avatar, what to call you, custom instructions, memory, friends,
-   direct chats and chat invites.
+   claim once, avatar, what to call you, custom instructions and memory.
    ========================================================================== */
 (() => {
   'use strict';
@@ -56,7 +55,7 @@
 
   /* ---------------------------------------------------------- panel */
 
-  let panel = null, tab = 'profile', poll = null, openChat = null;
+  let panel = null, tab = 'profile', poll = null;
   const toast = (t) => { const n = h('div', { class: 'opm-toast', role: 'status' }, t); document.body.appendChild(n); setTimeout(() => n.remove(), 2800); };
   const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); } finally { btn.disabled = false; } };
 
@@ -82,15 +81,15 @@
     try { await loadMe(); } catch (e) { if (!ses) return renderLogin(); toast(e.message); }
     if (me && me.__needs2fa) return render2fa();
     if (me && !me.username) return renderClaim();
-    const tabs = [['profile', 'Profile'], ['friends', 'Friends'], ['chats', 'Chats'], ['memory', 'Memory'], ['instructions', 'Instructions'], ['security', 'Security']];
+    const tabs = [['profile', 'Profile'], ['memory', 'Memory'], ['instructions', 'Instructions'], ['security', 'Security']];
     const b = body();
     b.replaceChildren(
       h('div', { class: 'oca-head' }, [avatar(me, 40), h('div', {}, [h('b', {}, me.display_name || me.username), h('small', {}, '@' + me.username)]), h('button', { class: 'oca-x', 'aria-label': 'Close', on: { click: close } }, '✕')]),
-      h('div', { class: 'oca-tabs', role: 'tablist' }, tabs.map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(id === tab), on: { click: () => { tab = id; openChat = null; render(); } } }, l))),
+      h('div', { class: 'oca-tabs', role: 'tablist' }, tabs.map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(id === tab), on: { click: () => { tab = id; render(); } } }, l))),
       h('div', { class: 'oca-pane' }),
     );
     const pane = q('.oca-pane', b);
-    ({ profile: viewProfile, friends: viewFriends, chats: viewChats, memory: viewMemory, instructions: viewInstr, security: viewSecurity })[tab](pane);
+    ({ profile: viewProfile, memory: viewMemory, instructions: viewInstr, security: viewSecurity })[tab](pane);
   }
 
   async function loadMe() {
@@ -438,110 +437,6 @@
     );
   }
 
-  /* --------------------------------------------------------- friends */
-
-  const prof = async (ids) => ids.length ? db(`profiles?id=in.(${[...new Set(ids)].join(',')})&select=id,username,display_name,avatar_url`) : [];
-  const person = (p, kids) => h('div', { class: 'oca-person' }, [avatar(p, 30), h('div', { class: 'oca-who' }, [h('b', {}, p ? p.display_name || p.username : '?'), h('small', {}, p ? '@' + p.username : '')]), h('div', { class: 'oca-acts' }, kids)]);
-
-  async function viewFriends(p) {
-    const find = h('input', { placeholder: 'Add a friend by username' });
-    const add = h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => {
-      const u = find.value.replace(/^@/, '').trim();
-      const r = await db(`profiles?username=eq.${encodeURIComponent(u)}&select=id`);
-      if (!r[0]) throw new Error('No one has that username');
-      if (r[0].id === uid()) throw new Error('That is you');
-      await db('friendships', { method: 'POST', body: { addressee: r[0].id } }).catch((er) => { throw new Error(/duplicate|unique/i.test(er.message) ? 'You already have a request with them' : er.message); });
-      toast('Request sent'); find.value = ''; render();
-    }) } }, 'Add');
-    const list = h('div', { class: 'oca-list' }, h('small', {}, 'Loading…'));
-    p.replaceChildren(h('div', { class: 'oca-row' }, [find, add]), list);
-    const fs = await db(`friendships?select=*&order=created_at.desc`);
-    const ps = await prof(fs.map((f) => (f.requester === uid() ? f.addressee : f.requester)));
-    const P = (id) => ps.find((x) => x.id === id);
-    const other = (f) => (f.requester === uid() ? f.addressee : f.requester);
-    const upd = (f, status) => (e) => busy(e.currentTarget, async () => { await db('friendships?id=eq.' + f.id, { method: 'PATCH', body: { status } }); render(); });
-    const del = (f) => (e) => busy(e.currentTarget, async () => { await db('friendships?id=eq.' + f.id, { method: 'DELETE' }); render(); });
-    const sec = (t, rows) => rows.length ? [h('div', { class: 'oca-h' }, t), ...rows] : [];
-    list.replaceChildren(
-      ...sec('Requests', fs.filter((f) => f.status === 'pending' && f.addressee === uid()).map((f) => person(P(f.requester), [h('button', { class: 'oca-btn main', on: { click: upd(f, 'accepted') } }, 'Accept'), h('button', { class: 'oca-btn ghost', on: { click: upd(f, 'declined') } }, 'Decline')]))),
-      ...sec('Friends', fs.filter((f) => f.status === 'accepted').map((f) => person(P(other(f)), [
-        h('button', { class: 'oca-btn', on: { click: (e) => busy(e.currentTarget, async () => { openChat = await rpc('direct_chat', { friend: other(f) }); tab = 'chats'; render(); }) } }, 'Message'),
-        h('button', { class: 'oca-btn ghost', on: { click: del(f) } }, 'Remove'),
-      ]))),
-      ...sec('Sent', fs.filter((f) => f.status === 'pending' && f.requester === uid()).map((f) => person(P(f.addressee), [h('button', { class: 'oca-btn ghost', on: { click: del(f) } }, 'Cancel')]))),
-    );
-    if (!list.children.length) list.append(h('p', { class: 'oca-note' }, 'No friends yet. Add someone by their username.'));
-  }
-
-  /* ----------------------------------------------------------- chats */
-
-  async function viewChats(p) {
-    if (openChat) return viewThread(p, openChat);
-    const list = h('div', { class: 'oca-list' }, h('small', {}, 'Loading…'));
-    const title = h('input', { placeholder: 'New group chat name', maxlength: '60' });
-    p.replaceChildren(h('div', { class: 'oca-row' }, [title, h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => {
-      if (!title.value.trim()) throw new Error('Give the chat a name');
-      openChat = await rpc('start_chat', { chat_title: title.value.trim() }); render();
-    }) } }, 'Create')]), list);
-    const inv = await db(`chat_invites?invitee=eq.${uid()}&status=eq.pending&select=*,conversations(title)`);
-    const mem = await db(`conversation_members?user_id=eq.${uid()}&select=conversation_id,conversations(id,title,created_at)`);
-    const ids = mem.map((m) => m.conversation_id);
-    const others = ids.length ? await db(`conversation_members?conversation_id=in.(${ids.join(',')})&user_id=neq.${uid()}&select=conversation_id,user_id`) : [];
-    const ps = await prof([...others.map((o) => o.user_id), ...inv.map((i) => i.inviter)]);
-    const P = (id) => ps.find((x) => x.id === id);
-    const label = (c) => c.title || others.filter((o) => o.conversation_id === c.id).map((o) => (P(o.user_id) || {}).display_name || (P(o.user_id) || {}).username).join(', ') || 'Just you';
-    list.replaceChildren(
-      ...(inv.length ? [h('div', { class: 'oca-h' }, 'Invites'), ...inv.map((i) => person(P(i.inviter), [
-        h('span', { class: 'oca-tag' }, (i.conversations && i.conversations.title) || 'a chat'),
-        h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => { await rpc('answer_invite', { invite_id: i.id, accept: true }); openChat = i.conversation_id; render(); }) } }, 'Join'),
-        h('button', { class: 'oca-btn ghost', on: { click: (e) => busy(e.currentTarget, async () => { await rpc('answer_invite', { invite_id: i.id, accept: false }); render(); }) } }, 'Decline'),
-      ]))] : []),
-      h('div', { class: 'oca-h' }, 'Your chats'),
-      ...(mem.length ? mem.map((m) => h('button', { class: 'oca-chat', on: { click: () => { openChat = m.conversation_id; render(); } } }, [h('b', {}, label(m.conversations)), h('small', {}, m.conversations.title ? 'Group' : 'Direct')])) : [h('p', { class: 'oca-note' }, 'No chats yet. Message a friend from Friends, or create a group.')]),
-    );
-  }
-
-  async function viewThread(p, conv) {
-    const log = h('div', { class: 'oca-log' });
-    const box = h('textarea', { rows: '2', placeholder: 'Message', maxlength: '8000' });
-    const send = async (body, kind = 'text') => { await db('messages', { method: 'POST', body: { conversation_id: conv, body, kind } }); await pull(); };
-    const sendBtn = h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => { const t = box.value.trim(); if (!t) return; box.value = ''; await send(t); }) } }, 'Send');
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); } });
-    const share = h('button', { class: 'oca-btn', title: 'Share the open project path', on: { click: (e) => busy(e.currentTarget, async () => {
-      const proj = (q('[data-slot="session-project"], [data-component="project-name"]') || {}).textContent || document.title;
-      await send('📁 Shared project: ' + proj.trim(), 'share');
-    }) } }, 'Share project');
-    const invite = h('button', { class: 'oca-btn', on: { click: (e) => busy(e.currentTarget, () => pickFriend(conv)) } }, 'Invite');
-    p.replaceChildren(h('div', { class: 'oca-row' }, [h('button', { class: 'oca-btn ghost', on: { click: () => { openChat = null; render(); } } }, '← Chats'), h('span', { class: 'oca-sp' }), share, invite]), log, h('div', { class: 'oca-row' }, [box, sendBtn]));
-    let last = 0; const cache = {};
-    async function pull() {
-      const rows = await db(`messages?conversation_id=eq.${conv}&id=gt.${last}&order=id.asc&limit=200`);
-      if (!rows.length) return;
-      const need = rows.map((r) => r.sender).filter((s) => !cache[s]);
-      (await prof(need)).forEach((x) => (cache[x.id] = x));
-      for (const r of rows) {
-        last = r.id;
-        const mine = r.sender === uid();
-        log.append(h('div', { class: 'oca-msg' + (mine ? ' mine' : '') + (r.kind === 'share' ? ' share' : '') }, [mine ? null : avatar(cache[r.sender], 22), h('div', {}, [mine ? null : h('small', {}, (cache[r.sender] || {}).display_name || ''), h('p', { html: esc(r.body) })])]));
-      }
-      log.scrollTop = log.scrollHeight;
-    }
-    await pull();
-    poll = setInterval(() => { if (document.hasFocus()) pull().catch(() => {}); }, 3000);
-    box.focus();
-  }
-
-  async function pickFriend(conv) {
-    const fs = await db(`friendships?status=eq.accepted&select=*`);
-    const ps = await prof(fs.map((f) => (f.requester === uid() ? f.addressee : f.requester)));
-    if (!ps.length) throw new Error('Add friends first');
-    const m = h('div', { class: 'oca-pick' }, [h('div', { class: 'oca-h' }, 'Invite a friend'), ...ps.map((x) => person(x, [h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => {
-      await db('chat_invites', { method: 'POST', body: { conversation_id: conv, invitee: x.id } }).catch((er) => { throw new Error(/duplicate|unique/i.test(er.message) ? 'Already invited' : er.message); });
-      toast('Invite sent'); m.remove();
-    }) } }, 'Invite')])), h('button', { class: 'oca-btn ghost', on: { click: () => m.remove() } }, 'Close')]);
-    q('.oca-box', panel).append(m);
-  }
-
   /* ---------------------------------------------------------- memory */
 
   async function viewMemory(p) {
@@ -627,7 +522,9 @@
     dispatchEvent(new CustomEvent('oc:toast', { detail: 'Saved to memory' }));
     return true;
   }
-  window.OllieCodeAccount = { open, signOut, me: () => me, preamble, remember };
+  // Team (friends and shared chats) talks to the server through these; the session itself never leaves this file
+  const token = async () => { if (ses && ses.expires_at - 60 < Date.now() / 1000) await refresh(); return ses ? ses.access_token : null; };
+  window.OllieCodeAccount = { open, signOut, me: () => me, preamble, remember, rpc, token, url: URL_, key: KEY, uid: () => (ses && me && me.username && !me.__needs2fa ? uid() : null) };
   publish();
   // WestCode needs an account: nothing else is usable until you sign in
   if (!ses) { gated = true; authMode = 'register'; open(); }

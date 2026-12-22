@@ -1,5 +1,5 @@
 ﻿import { render } from 'solid-js/web';
-import { createSignal, onMount, Show, lazy, Suspense, ErrorBoundary, type JSX, onCleanup, createEffect } from 'solid-js';
+import { createSignal, onMount, Show, lazy, Suspense, ErrorBoundary, type JSX, onCleanup, createEffect, on } from 'solid-js';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { state, start, open, error, clearError, titleOf, back, forward, currentModel } from './store';
@@ -13,6 +13,8 @@ import { Search } from './Search';
 import { applyPrefs, loadThemes, prefs } from './prefs';
 import { loadPets } from './pets';
 import { loadAccount } from './account';
+import { teamOn, setTeamOn, initTeam } from './team';
+import { CallView } from './CallView';
 import { initMake } from './make';
 import { initUpdates } from './updates';
 import { startWallpaper, loadMedia } from './wallpaper';
@@ -44,6 +46,7 @@ function HomeTitle() {
 
 // heavy pages and panels load on first use
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
+const Team = lazy(() => import('./TeamPage').then((m) => ({ default: m.Team })));
 const Library = lazy(() => import('./Library').then((m) => ({ default: m.Library })));
 const Looks = lazy(() => import('./Looks').then((m) => ({ default: m.Looks })));
 const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })));
@@ -167,14 +170,19 @@ function App() {
   const [search, setSearch] = createSignal<string | null>(null);
   const [looks, setLooks] = createSignal<LooksTab | null>(null);
   const [lib, setLib] = createSignal(false);
-  const page = () => !!looks() || lib();
+  const page = () => !!looks() || lib() || teamOn();
+  // one page at a time, whichever was asked for last
+  createEffect(on(teamOn, (t) => { if (t) { setSettings(null); setLooks(null); setLib(false); } }, { defer: true }));
+  createEffect(on([looks, lib], ([a, b]) => { if (a || b) setTeamOn(false); }, { defer: true }));
+  createEffect(on(() => state.active, () => setTeamOn(false), { defer: true }));
   const [reviewAt, setReviewAt] = createSignal<{ sid: string; file: string } | null>(null);
   const [toastMsg, setToastMsg] = createSignal('');
   const [keys, setKeys] = createSignal(false);
   const [lb, setLb] = createSignal<{ items: LbItem[]; index: number } | null>(null);
   setActions(() => [
-    { title: 'New chat', hint: 'Ctrl N', run: () => { setSettings(null); setLooks(null); setDesigning(false); open(null); } },
-    { title: 'West Design', run: () => { setSettings(null); setLooks(null); setLib(false); open(null); setDesigning(true); } },
+    { title: 'New chat', hint: 'Ctrl N', run: () => { setTeamOn(false); setSettings(null); setLooks(null); setDesigning(false); open(null); } },
+    { title: 'Team', run: () => setTeamOn(true) },
+    { title: 'West Design', run: () => { setTeamOn(false); setSettings(null); setLooks(null); setLib(false); open(null); setDesigning(true); } },
     { title: 'Background work', run: () => setPanel('tasks') },
     { title: 'Toggle sidebar', hint: 'Ctrl B', run: toggle },
     { title: 'Files panel', hint: 'Ctrl ⇧ E', run: () => togglePanel('files') },
@@ -195,7 +203,7 @@ function App() {
     loadThemes();
     start();
     loadPets();
-    loadAccount();
+    loadAccount(); initTeam();
     onTurnDone((sid) => { if (sid === state.active) confetti(); const last = [...(state.msgs[sid] || [])].reverse().find((m) => m.type === 'assistant'); if (last) { runActions(sid, last); if (designOf(sid)) collect(sid, last); else if (sid === state.active) autoOpen((last.content || []).filter((p: any) => p.type === 'text').map((p: any) => p.text).join('\n')); } });
     loadMedia();
     initMake();
@@ -234,7 +242,7 @@ function App() {
       if (e.shiftKey && k === 'o') { e.preventDefault(); togglePanel('browser'); return; }
       if (k === '/') { e.preventDefault(); setKeys(!keys()); return; }
       if (e.shiftKey && k === 'k') { e.preventDefault(); setSettings(null); setLooks(looks() ? null : 'wallpapers'); return; }
-      if (k === 'n') { e.preventDefault(); setSettings(null); setLooks(null); open(null); }
+      if (k === 'n') { e.preventDefault(); setTeamOn(false); setSettings(null); setLooks(null); open(null); }
       else if (k === 'b') { e.preventDefault(); toggle(); }
       else if (k === 'k') { e.preventDefault(); setSearch(search() === null ? '' : null); }
       else if (k === ',') { e.preventDefault(); setSettings(settings() ? null : 'general'); }
@@ -271,9 +279,10 @@ function App() {
         <Sidebar onSettings={(t) => setSettings((t as Tab) || 'general')} onSearch={() => setSearch('')} onHide={toggle} />
       </Show>
       <div class="column-main">
-        <TitleBar side={side() && !page()} onSide={() => { if (page()) { setSettings(null); setLooks(null); setLib(false); } else toggle(); }} />
+        <TitleBar side={side() && !page()} onSide={() => { if (page()) { setTeamOn(false); setSettings(null); setLooks(null); setLib(false); } else toggle(); }} />
         <div class="body" classList={{ 'has-design': !page() && !!designOf(state.active) }}>
           <Show when={settings()}>{(t) => <Safe name="Settings"><Covered /><Settings tab={t()} onClose={() => setSettings(null)} /></Safe>}</Show>
+          <Show when={teamOn()}><Safe name="Team"><Covered /><Team onClose={() => setTeamOn(false)} /></Safe></Show>
           <Show when={lib()}><Safe name="Library"><Covered /><Library onClose={() => setLib(false)} /></Safe></Show>
           <Show when={looks()}>{(t) => <Safe name="Looks"><Covered /><Looks tab={t()} onClose={() => setLooks(null)} /></Safe>}</Show>
           <main class="main" ref={main} classList={{ behind: page() }} aria-hidden={page() ? 'true' : undefined}>
@@ -307,6 +316,7 @@ function App() {
       </div>
       <Show when={search() !== null}><Covered /><Search initial={search() || ''} onClose={() => setSearch(null)} /></Show>
       <Show when={keys()}><Shortcuts onClose={() => setKeys(false)} /></Show>
+      <Safe name="Call"><CallView /></Safe>
       <Show when={lb()} keyed>{(l) => <Safe name="the image viewer"><Lightbox items={l.items} index={l.index} onClose={() => setLb(null)} /></Safe>}</Show>
     </div>
   );

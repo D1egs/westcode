@@ -14,6 +14,7 @@ import { applyTo, prefixFor } from './instructions';
 import { appPrefixFor, ungive } from './appAgent';
 import { cleanPrompt } from './hidden';
 import type { Form } from './harness';
+import { isShared } from './teamGuard';
 
 /** chats that should not ping when they finish (swarm agents report through their card) */
 export const quiet = new Set<string>();
@@ -135,9 +136,14 @@ const same = (a: string, b: string) => a.toLowerCase().replace(/[\\/]+$/, '') ==
 /** folders that have chats, plus the ones you opened */
 export const projects = (): string[] => {
   const out: string[] = [];
-  for (const d of [...s.folders, ...s.sessions.map(dirOf)]) if (d && !out.some((o) => same(o, d))) out.push(d);
+  for (const d of [...s.folders, ...s.sessions.map(dirOf)].filter((x) => !isShared('', x))) if (d && !out.some((o) => same(o, d))) out.push(d);
   return out;
 };
+/** several at once, without opening any */
+export function addFolders(dirs: string[]) {
+  set('folders', (l) => [...l, ...dirs.filter((d) => !l.some((f) => same(f, d)))].slice(0, 80));
+  localStorage.setItem('oc:folders', JSON.stringify(s.folders));
+}
 export const inProject = (x: Session) => !s.project || same(dirOf(x), s.project);
 
 export function setProject(dir: string) {
@@ -145,7 +151,7 @@ export function setProject(dir: string) {
   import('./commands').then((c) => c.loadProjectCommands(dir || s.sessions[0]?.location?.directory || ''));
   localStorage.setItem('oc:project', dir);
   if (dir && !s.folders.some((f) => same(f, dir))) {
-    set('folders', (l) => [dir, ...l].slice(0, 12));
+    set('folders', (l) => [dir, ...l].slice(0, 80));
     localStorage.setItem('oc:folders', JSON.stringify(s.folders));
   }
   const cur = s.sessions.find((x) => x.id === s.active);
@@ -161,7 +167,10 @@ export function forgetFolder(dir: string) {
 // ---- permission requests ----
 // the permission mode (Settings, or the chip by the composer) answers what it may;
 // the rest become cards in the chat
+/** a chat that may carry someone else's words: nothing is answered, run or remembered for it automatically */
+const shared = (sid: string) => isShared(sid, s.sessions.find((x) => x.id === sid)?.location?.directory);
 async function gate(sid: string, p: api.Permission) {
+  if (shared(sid)) { set('perms', sid, (l) => [...(l || []).filter((x) => x.id !== p.id), p]); return; }
   // the whole request goes along: for Freebuff's "execute" calls the code is what matters
   const resources = [...(p.resources || []), JSON.stringify(p).slice(0, 40000)];
   const { mustAsk } = await import('./harness');
@@ -180,7 +189,7 @@ async function loadForms(sid: string) {
 
 export async function answer(sid: string, id: string, decision: 'once' | 'always' | 'reject') {
   try {
-    await api.replyPermission(sid, id, decision);
+    await api.replyPermission(sid, id, decision === 'always' && shared(sid) ? 'once' : decision);
     set('perms', sid, l => (l || []).filter(p => p.id !== id));
   } catch (e) { fail(e); }
 }
@@ -312,7 +321,7 @@ function onEvent(e: api.BackendEvent) {
     case 'session.text.ended': if (sid) part(sid, d.assistantMessageID, 'text', d.ordinal ?? 0, (p) => { p.text = d.text ?? p.text; }); return;
     case 'session.step.ended': if (sid && d.assistantMessageID) reloadMessage(sid, d.assistantMessageID); return;
     case 'session.execution.succeeded': case 'session.execution.failed': case 'session.execution.interrupted':
-      if (sid) { setLive(sid, null); set('liveMsg', sid, undefined!); if (s.msgs[sid]) loadMessages(sid).then(() => { if (e.type.endsWith('succeeded')) turnFns.forEach((f) => f(sid)); afterTurn(sid, e.type, d); }); refreshSessions(300); if (e.type.endsWith('succeeded')) done(sid); else dispatchEvent(new CustomEvent('oc:turn-failed', { detail: { sid, text: e.type.endsWith('failed') ? String(d?.error?.message || (typeof d?.error === 'string' && d.error) || 'The turn failed.').slice(0, 160) : 'The turn was interrupted.' } })); tell(e.type.endsWith('succeeded') ? 'done' : e.type.endsWith('failed') ? 'error' : 'interrupted'); }
+      if (sid) { setLive(sid, null); set('liveMsg', sid, undefined!); if (s.msgs[sid]) loadMessages(sid).then(() => { if (shared(sid)) return; if (e.type.endsWith('succeeded')) turnFns.forEach((f) => f(sid)); afterTurn(sid, e.type, d); }); refreshSessions(300); if (e.type.endsWith('succeeded')) done(sid); else dispatchEvent(new CustomEvent('oc:turn-failed', { detail: { sid, text: e.type.endsWith('failed') ? String(d?.error?.message || (typeof d?.error === 'string' && d.error) || 'The turn failed.').slice(0, 160) : 'The turn was interrupted.' } })); tell(e.type.endsWith('succeeded') ? 'done' : e.type.endsWith('failed') ? 'error' : 'interrupted'); }
       return;
   }
   if (sid && e.type.startsWith('session.tool')) {
@@ -488,12 +497,12 @@ export async function send(text: string, files: string[] = [], opts: SendOpts = 
     set('msgs', sid, (l) => [...(l || []), { id: tmpId!, type: 'user', time: { created: Date.now() }, text: shown, files: files.map((f) => ({ name: f.split(/[\\/]/).pop() || f, path: f })) } as any]);
 
     const cpP = snapshot(s.sessions.find((x) => x.id === sid)?.location?.directory || s.project || undefined);
-    const { equip } = await import('./harness');
-    await equip(sid, s.sessions.find((x) => x.id === sid)?.location?.directory, shown);
+    const mine = !shared(sid); // a shared task keeps its own strict rules and never sees your memory or instructions
+    if (mine) { const { equip } = await import('./harness'); await equip(sid, s.sessions.find((x) => x.id === sid)?.location?.directory, shown); }
     // your custom instructions travel with every message's chat
-    await applyTo(sid);
+    if (mine) await applyTo(sid);
     // your profile (what to call you, instructions, memories) leads the first message
-    const pre = (first ? await preamble() : '') + (await appPrefixFor(sid)) + prefixFor(sid);
+    const pre = !mine ? '' : (first ? await preamble() : '') + (await appPrefixFor(sid)) + prefixFor(sid);
     prepared = true;
     const body = pre + text;
 

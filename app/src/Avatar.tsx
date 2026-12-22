@@ -17,9 +17,9 @@ export async function choosePic(f: File) {
 }
 export function clearPic() { localStorage.removeItem('oc:pfp'); setPic(null); }
 
-export function Avatar(props: { src?: string | null; size?: number; class?: string }) {
+export function Avatar(props: { src?: string | null; size?: number; class?: string; other?: boolean }) {
   const s = () => props.size || 24;
-  const src = () => pic() || props.src;
+  const src = () => (props.other ? props.src : pic() || props.src);
   return (
     <Show when={src()} fallback={
       <svg class={'avatar-svg ' + (props.class || '')} viewBox="0 0 24 24" style={{ width: s() + 'px', height: s() + 'px' }} aria-hidden="true">

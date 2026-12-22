@@ -14,6 +14,8 @@ export const setRemoved = (name: string, removed: boolean) => {
 const idle = (fn: () => void) => { const w = window as any; if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: 8000 }); else setTimeout(fn, 2500); };
 
 idle(async () => {
+  // guides used to sit in the engine's skill folder, where every one of them was added to every chat
+  await invoke('skill_migrate', { names: [...SKILLS.map((s) => s.name), 'free-assets'] }).catch(() => {});
   const have = await invoke<string[]>('skill_list').catch(() => null);
   if (!have) return;
   const gone = removedSkills();

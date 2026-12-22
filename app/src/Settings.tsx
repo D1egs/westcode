@@ -4,7 +4,7 @@ import { Avatar, choosePic, clearPic, myPic } from './Avatar';
 import { ask } from './dialog';
 import { Usage, McpServers } from './SettingsX';
 import { ConnectedApps } from './Apps';
-import { createEffect, createResource, createSignal, For, JSX, Show, lazy, on, Suspense } from 'solid-js';
+import { createEffect, createResource, createSignal, For, JSX, Show, lazy, on, onCleanup, Suspense } from 'solid-js';
 import { prefs, setPref, type Prefs } from './prefs';
 import { PERM_MODES, setPerm } from './Composer';
 import { freebuffStart, freebuffPoll, freebuffLogout } from './api';
@@ -17,9 +17,10 @@ import { state, pickModel, currentModel } from './store';
 import { connect, api } from './api';
 import { Icon } from './icons';
 import { MemorySettings, RulesSettings } from './MemorySettings';
+import { ImportSettings } from './ImportSettings';
 import { PickerSelect } from './Picker';
 
-export type Tab = 'profile' | 'general' | 'appearance' | 'models' | 'agent' | 'instructions' | 'memory' | 'accounts' | 'pets' | 'keyboard' | 'usage' | 'mcp' | 'about';
+export type Tab = 'profile' | 'general' | 'appearance' | 'models' | 'agent' | 'instructions' | 'memory' | 'import' | 'accounts' | 'pets' | 'keyboard' | 'usage' | 'mcp' | 'about';
 const TABS: { id: Tab; name: string; icon: () => JSX.Element }[] = [
   { id: 'profile', name: 'Profile', icon: Icon.user },
   { id: 'general', name: 'General', icon: Icon.sliders },
@@ -28,6 +29,7 @@ const TABS: { id: Tab; name: string; icon: () => JSX.Element }[] = [
   { id: 'agent', name: 'Permissions & Team', icon: Icon.shield },
   { id: 'instructions', name: 'Custom instructions', icon: Icon.pencil },
   { id: 'memory', name: 'Memory', icon: Icon.layers },
+  { id: 'import', name: 'Import', icon: Icon.download },
   { id: 'accounts', name: 'Accounts', icon: Icon.link },
   { id: 'pets', name: 'Pets', icon: Icon.paw },
   { id: 'usage', name: 'Usage', icon: Icon.bolt },
@@ -394,7 +396,7 @@ function Accounts() {
           </div>
         </Row>
         <Show when={!offline()}>
-          <Row title={account.me?.username ? '@' + account.me.username : 'Not signed in'} note="Profile, friends, direct chats, memory and custom instructions. Your preferences lead each new chat.">
+          <Row title={account.me?.username ? '@' + account.me.username : 'Not signed in'} note="Profile, memory, custom instructions and security. Friends and shared chats are on the Team page. Your preferences lead each new chat.">
             <button class="btn" onClick={() => (window as any).OllieCodeAccount?.open()}>{account.me ? 'Open' : 'Sign in'}</button>
           </Row>
         </Show>
@@ -458,6 +460,8 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
   const [tab, setTab] = createSignal<Tab>(props.tab || 'profile');
   createEffect(on(() => props.tab, (t) => { if (t) setTab(t as any); }, { defer: true }));
   // Appearance lives in Looks now
+  // a button that vanishes when clicked takes the focus with it; Escape still has to close this
+  const lost = (e: KeyboardEvent) => { if (e.key === 'Escape' && e.target === document.body) props.onClose(); }; addEventListener('keydown', lost); onCleanup(() => removeEventListener('keydown', lost));
   createEffect(() => { if (tab() === 'appearance') dispatchEvent(new CustomEvent('oc:looks', { detail: 'interface' })); });
   const [q, setQ] = createSignal('');
   return (
@@ -483,7 +487,8 @@ export function Settings(props: { onClose: () => void; tab?: Tab }) {
           <Show when={tab() === 'models'}><Models /></Show>
           <Show when={tab() === 'agent'}><Agent /></Show>
           <Show when={tab() === 'instructions'}><Instructions /></Show>
-          <Show when={tab() === 'memory'}><MemorySettings /></Show>
+          <Show when={tab() === 'memory'}><MemorySettings /><button class="btn" onClick={() => setTab('import')}>Import from another agent</button></Show>
+          <Show when={tab() === 'import'}><ImportSettings /></Show>
           <Show when={tab() === 'accounts'}><Accounts /></Show>
           <Show when={tab() === 'pets'}><Pets /></Show>
           <Show when={tab() === 'keyboard'}><Keyboard /></Show>

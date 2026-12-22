@@ -6,7 +6,9 @@ import { api, baseName, type Model, type ModelRef, type RawMessage } from './api
 import { state, onBackend } from './store';
 import { prefs } from './prefs';
 import { designNote } from './design';
-import { is3D, note3D } from './craft';
+import { is3D, note3D, isVisible, TASTE } from './craft';
+import { pickGuides } from './guides';
+import { appDetails } from './appAgent';
 
 const send = <T>(method: string, path: string, body?: unknown) => api<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 export const toast = (t: string) => dispatchEvent(new CustomEvent('oc:toast', { detail: t }));
@@ -77,8 +79,9 @@ const glob = (p: string) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$
 export const mustAsk = (p: { action: string; resources?: string[] }) => rules.list.some((r) => r.effect === 'ask' && r.action === p.action && (p.resources || []).some((x) => glob(r.pattern).test(x)));
 
 // what each chat was last given, so an unchanged chat costs no extra requests
-const synced = new Map<string, { mem: string; rules: string; design: string; three: boolean }>();
+const synced = new Map<string, { mem: string; rules: string; design: string; three: boolean; extra: string; guides: string[]; taste: boolean; app: boolean }>();
 const ruled = (): string[] => { try { return JSON.parse(localStorage.getItem('oc:ruled') || '[]'); } catch { return []; } };
+const wantsApp = (t: string) => /\b(themes?|wallpapers?|swarms?|agents?|teams?|models?|commands?|settings?|artifacts?|widgets?|westcode|slider|hintergrund|modell)\b/i.test(t);
 /** before a message: hand the chat its memory and rules. A rule that cannot be set stops the send. */
 export async function equip(sid: string, dir?: string, text = '') {
   const mem = memoryText(dir), rl = JSON.stringify(rules.list), was = synced.get(sid);
@@ -92,7 +95,15 @@ export async function equip(sid: string, dir?: string, text = '') {
   if (design && was?.design !== design) await send('PUT', `/api/experimental/session/${sid}/instructions/entries/westcode-design`, { value: design }).catch(() => { /* the first message carries it too */ });
   const three = !!was?.three || is3D(text);
   if (three && !was?.three) await send('PUT', `/api/experimental/session/${sid}/instructions/entries/westcode-3d`, { value: await note3D() }).catch(() => { /* a guide, not a requirement */ });
-  synced.set(sid, { mem, rules: rl, design, three });
+  // what this request needs, and nothing else: guides that fit, design taste, the app's own controls
+  const { SKILLS } = await import('./catalog');
+  const off = (() => { try { return JSON.parse(localStorage.getItem('oc:skills-removed') || '[]') as string[]; } catch { return []; } })();
+  const fit = pickGuides(text, SKILLS, off).map((g) => g.name);
+  const guides = fit.length ? [...new Set([...fit, ...(was?.guides || [])])].slice(0, 3) : (was?.guides || []).filter((n) => !off.includes(n));
+  const taste = !!was?.taste || isVisible(text), app = !!was?.app || wantsApp(text);
+  const extra = [taste ? TASTE : '', app ? appDetails() : '', ...guides.map((n) => SKILLS.find((s) => s.name === n)?.body.replace(/^---[\s\S]*?---\s*/, '') || '')].filter(Boolean).join('\n\n');
+  if ((was?.extra || '') !== extra) await (extra ? send('PUT', `/api/experimental/session/${sid}/instructions/entries/westcode-guides`, { value: extra }) : send('DELETE', `/api/experimental/session/${sid}/instructions/entries/westcode-guides`)).catch(() => { /* help, not a requirement */ });
+  synced.set(sid, { mem, rules: rl, design, three, extra, guides, taste, app });
 }
 
 export type Saved = { id: string; projectID: string; action: string; resource: string };

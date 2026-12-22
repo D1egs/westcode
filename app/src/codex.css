@@ -611,3 +611,4 @@ button.sa-row:hover { background: var(--hover); }
 .lib-t b:has(.dsc-name) { flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
 .lib-t b .dsc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
 .lib-t b:has(.dsc-name) em { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar .quick > button .q-n { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }

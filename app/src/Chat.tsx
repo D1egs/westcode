@@ -10,6 +10,7 @@ import { state, answer, send, loadState, loadMessages } from './store';
 import { SwarmCards } from './SwarmUI';
 import { textOf, editInComposer } from './extras';
 import { Icon, FileIcon } from './icons';
+import { isShared } from './teamGuard';
 import { highlightLines, langOf } from './highlight';
 import type { Permission } from './api';
 import { blocksOf, editedFiles, undoPlan, type Block, type Todo } from './feed';
@@ -454,7 +455,7 @@ const ACTIONS: Record<string, string> = {
   bash: 'Run a command', shell: 'Run a command', edit: 'Edit files', write: 'Write files', read: 'Read files',
   webfetch: 'Open a web page', websearch: 'Search the web', external_directory: 'Work outside this folder', task: 'Start a helper agent',
 };
-function Ask(props: { sid: string; p: Permission }) {
+export function Ask(props: { sid: string; p: Permission }) {
   const what = () => ACTIONS[props.p.action] || props.p.action.replace(/[_.]/g, ' ');
   const res = () => (props.p.resources || []).filter(Boolean).map(r => r === '*' ? 'All resources (*)' : r);
   const [pending, setPending] = createSignal(false);
@@ -470,7 +471,7 @@ function Ask(props: { sid: string; p: Permission }) {
       <Show when={res().length}><pre class="ask-r">{res().slice(0, 6).join('\n')}{res().length > 6 ? `\n… ${res().length - 6} more` : ''}</pre></Show>
       <div class="ask-b">
         <button class="btn primary" disabled={pending()} onClick={() => pick('once')}>Allow once</button>
-        <Show when={props.p.save?.length}><button class="btn" disabled={pending()} onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
+        <Show when={props.p.save?.length && !isShared(props.sid)}><button class="btn" disabled={pending()} onClick={() => pick('always')} title={props.p.save!.join(', ')}>Always allow</button></Show>
         <button class="btn" disabled={pending()} onClick={() => pick('reject')}>Deny</button>
       </div>
     </div>

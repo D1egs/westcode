@@ -13,6 +13,7 @@ export type Session = {
   model?: ModelRef;
   time: { created: number; updated: number };
   location?: Location;
+  metadata?: { imported?: { from: string; at: number; on: number } };
 };
 
 export type Model = {
@@ -72,7 +73,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
 export async function listSessions(): Promise<Session[]> {
-  const r = await api<{ data: Session[] }>('/api/session');
+  const r = await api<{ data: Session[] }>('/api/session?limit=500');
+  // an imported chat keeps its own date until you go on with it
+  for (const x of r.data || []) { const i = x.metadata?.imported; if (i && x.time.updated < i.on + 60_000) x.time.updated = i.at; }
   return (r.data || []).sort((a, b) => b.time.updated - a.time.updated);
 }
 

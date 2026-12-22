@@ -5,7 +5,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
 fn home() -> PathBuf { PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()) }
-fn skills_dir() -> PathBuf { home().join(".config").join("opencode").join("skill") }
+fn skills_dirs() -> [PathBuf; 2] { [crate::catalog::guides_dir(), home().join(".config").join("opencode").join("skill")] }
 fn res_file() -> PathBuf { home().join(".config").join("westcode").join("resources.json") }
 fn vaults_dir() -> PathBuf { crate::apps::docs_dir_cached().unwrap_or_else(|_| home().join("Documents")).join("WestCode Vaults") }
 
@@ -40,7 +40,7 @@ fn inside(base: &Path, p: &Path) -> bool { p.canonicalize().ok().zip(base.canoni
 
 fn skill_search(q: &str) -> Value {
     let ws = words(q);
-    let mut hits: Vec<(usize, String, String)> = std::fs::read_dir(skills_dir()).into_iter().flatten().flatten().filter_map(|e| {
+    let mut hits: Vec<(usize, String, String)> = skills_dirs().into_iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten().filter_map(|e| {
         let name = e.file_name().to_string_lossy().to_string();
         let t = std::fs::read_to_string(e.path().join("SKILL.md")).ok()?;
         let desc = t.lines().find_map(|l| l.strip_prefix("description:")).unwrap_or("").trim().to_string();
@@ -49,6 +49,10 @@ fn skill_search(q: &str) -> Value {
     }).collect();
     hits.sort_by(|a, b| b.0.cmp(&a.0));
     json!(hits.into_iter().take(8).map(|(_, n, d)| json!({"name": n, "description": d})).collect::<Vec<_>>())
+}
+fn skill_read(name: &str) -> Result<Value, String> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { return Err("skill not found".into()); }
+    skills_dirs().iter().find_map(|d| std::fs::read_to_string(d.join(name).join("SKILL.md")).ok()).map(|t| json!(t.chars().take(20000).collect::<String>())).ok_or_else(|| "skill not found".into())
 }
 fn vault_search(q: &str, vault: Option<&str>) -> Value {
     let ws = words(q); let root = vaults_dir();
@@ -100,7 +104,8 @@ fn tools() -> Value {
     let t = |n: &str, d: &str, props: Value, req: &[&str]| json!({"name": n, "description": d, "inputSchema": {"type": "object", "properties": props, "required": req}});
     let s = |d: &str| json!({"type": "string", "description": d});
     json!([
-        t("skill_search", "Find WestCode skills that fit a task. Returns names and descriptions; load the best ones with your skill tool.", json!({"query": s("the task in a few words")}), &["query"]),
+        t("skill_search", "Find WestCode skills that fit a task. Returns names and descriptions; read the best ones with skill_read.", json!({"query": s("the task in a few words")}), &["query"]),
+        t("skill_read", "Read one WestCode skill by the name skill_search returned.", json!({"name": s("skill name")}), &["name"]),
         t("vault_search", "Search the knowledge vaults (WestCode Vaults) for notes about a topic. Returns paths with short snippets; read only the notes you need with vault_read.", json!({"query": s("topic"), "vault": s("optional vault name to limit the search")}), &["query"]),
         t("vault_read", "Read one vault note by the path vault_search returned.", json!({"path": s("note path relative to WestCode Vaults")}), &["path"]),
         t("resource_search", "Find curated free resources (icons, 3D models, textures, fonts, audio, UI kits, docs, tools) with licence and how to use them.", json!({"query": s("what you need"), "kind": s("optional category, e.g. Icons, 3D models, Textures, Docs")}), &["query"]),
@@ -114,6 +119,7 @@ fn call(name: &str, a: &Value) -> Result<Value, String> {
     let g = |k: &str| a[k].as_str().unwrap_or("").to_string();
     match name {
         "skill_search" => Ok(skill_search(&g("query"))),
+        "skill_read" => skill_read(&g("name")),
         "vault_search" => Ok(vault_search(&g("query"), a["vault"].as_str())),
         "vault_read" => {
             let p = vaults_dir().join(g("path"));

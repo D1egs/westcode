@@ -1,12 +1,15 @@
-// What good work looks like. TASTE goes with every chat; the 3D guide only joins chats about 3D.
+// What good work looks like. TASTE joins chats about something visible; the 3D guide, chats about 3D.
 import { invoke } from '@tauri-apps/api/core';
 
+/** joins chats that make something people look at; the rule for every chat is in the main prompt */
 export const TASTE = `Taste (defaults; anything the user asks for, or the project already does, wins over this list):
 - Make choices for this subject. Before designing, name to yourself who it is for, the one idea, the palette and the type; if the result would fit any other product unchanged, it is not done.
-- Interfaces: no purple or blue-to-pink gradients, glowing blobs, glass cards, or grids of identical icon cards; no pill badge over the headline; no emoji as icons; no letter or grey-box placeholder icons or images (use a real icon set, a real asset, or leave it out); not everything rounded, bordered and centred; no fade-in on every element.
+- No purple or blue-to-pink gradients, glowing blobs, glass cards, or grids of identical icon cards; no pill badge over the headline; no emoji as icons; no letter or grey-box placeholder icons or images (use a real icon set, a real asset, or leave it out); not everything rounded, bordered and centred; no fade-in on every element.
 - Words: specific and plain. No "seamless", "unlock", "elevate", "powerful", no invented statistics, testimonials, logos or lorem ipsum.
-- Code: no comments that repeat the code, no unused options or abstractions, no swallowed errors, no fake data or stubbed functions presented as working, no extra README or summary files nobody asked for.
-- Less, finished: cut a feature rather than leave it half working.`;
+- Less, finished: cut a feature rather than leave it half working.
+- Render it, look at a screenshot at a wide and a narrow size, and fix what looks wrong before you say it is done.`;
+const VISIBLE = /\b(ui|ux|gui|hud|design\w*|web ?sites?|web ?pages?|webseite|landing|homepage|page|screen|layout|style\w*|css|html|tailwind|theme|dashboard|button|modal|dialog|menu|sidebar|navbar|form|icons?|logo|app|game|frontend|component|animat\w+|oberfl\w+|seite|spiel)\b/i;
+export const isVisible = (t: string) => VISIBLE.test(t);
 
 const ABOUT_3D = /\b(3d|blender|bpy|low[- ]?poly|high[- ]?poly|mesh(es)?|glb|gltf|fbx|topology|retopo\w*|uv[- ]?(map|unwrap)\w*|rigg(ed|ing)|sculpt\w*|voxel|three\.?js|3d[- ]?print\w*|stl)\b|\.(blend|obj)\b|\bmodel (a|an|me|the) (?!in |for |class)\w+/i;
 export const is3D = (t: string) => ABOUT_3D.test(t);

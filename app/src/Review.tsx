@@ -7,7 +7,7 @@ import { editedFiles, fileDiffs, undoPlanFor, type DiffLine } from './feed';
 import { Icon, FileIcon } from './icons';
 import { highlightLines, langOf } from './highlight';
 
-function parse(patch: string): DiffLine[] {
+export function parse(patch: string): DiffLine[] {
   const out: DiffLine[] = []; let a = 0, b = 0;
   for (const l of patch.split('\n')) {
     if (l.startsWith('+++') || l.startsWith('---') || l.startsWith('diff ') || l.startsWith('index ')) continue;
