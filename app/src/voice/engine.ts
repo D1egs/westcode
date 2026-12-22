@@ -2,13 +2,13 @@
 // The app plays the voice itself, so the browser's echo cancellation can remove it from the mic.
 import type { FromWorker, ToWorker } from './worker';
 import { Endpointer, sentences } from './text';
-import { CAST, type Cast, type Recipe } from './cast';
+import { allCast, type Cast, type Recipe } from './cast';
 
 export type Voice = { id: string; name: string; note: string; lang: string; system?: SpeechSynthesisVoice; cast?: Cast; recipe?: Recipe };
 /** the cast as playable voices; without a graphics card each one borrows the closest Windows voice */
 export function castVoices(gpu: boolean, sys: Voice[]): Voice[] {
   const en = sys.filter((v) => v.lang === 'en'); const man = /david|mark|guy|george|ryan|james|christopher|eric|roger|steffan|andrew|brian/i;
-  return CAST.flatMap((c) => {
+  return allCast().flatMap((c) => {
     const v: Voice = { id: c.id, name: c.name, note: c.note, lang: 'en', cast: c, recipe: c.recipe };
     if (gpu) return [v];
     const s = en.find((x) => man.test(x.name) === (c.kind === 'masculine')) || en[0];

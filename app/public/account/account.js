@@ -21,6 +21,7 @@
     for (const [k, v] of Object.entries(attrs)) {
       if (k === 'on') for (const [ev, fn] of Object.entries(v)) n.addEventListener(ev, fn);
       else if (k === 'html') n.innerHTML = v;
+      else if (k === 'style') n.style.cssText = v;
       else if (v != null && v !== false) n.setAttribute(k, v === true ? '' : v);
     }
     for (const c of [].concat(kids)) if (c != null) n.append(c);
@@ -29,7 +30,15 @@
 
   /* -------------------------------------------------------------- API */
 
-  const save = (s) => { ses = s; s ? localStorage.setItem(SK, JSON.stringify(s)) : localStorage.removeItem(SK); };
+  // kept twice: here, and by the app itself (encrypted by Windows), because this storage is written to disk late
+  // and an update could lose the newest sign-in. "at" says which copy is newer; a sign-out is remembered the same way.
+  const save = (s) => {
+    ses = s; const at = Date.now();
+    if (s) s.at = at;
+    s ? localStorage.setItem(SK, JSON.stringify(s)) : localStorage.removeItem(SK);
+    localStorage.setItem(SK + ':at', String(at));
+    try { window.__TAURI_INTERNALS__?.invoke('session_keep', { text: JSON.stringify(s || { at, out: true }) })?.catch?.(() => {}); } catch {}
+  };
   const keep = (d) => save({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 3600), user: d.user });
 
   async function call(path, { method = 'GET', body, auth = true, headers = {}, raw = false } = {}) {
@@ -38,15 +47,26 @@
       method,
       headers: { apikey: KEY, ...(auth && ses ? { Authorization: 'Bearer ' + ses.access_token } : {}), ...(raw ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: raw ? body : body != null ? JSON.stringify(body) : undefined,
-    });
+    }).catch(() => { throw new Error('No connection to the WestCode server. Check your internet.'); });
     const t = await r.text();
     const d = t ? (() => { try { return JSON.parse(t); } catch { return t; } })() : null;
-    if (!r.ok) throw new Error((d && (d.msg || d.message || d.error_description || d.error)) || 'Request failed (' + r.status + ')');
+    if (!r.ok) throw Object.assign(new Error((d && (d.msg || d.message || d.error_description || d.error)) || 'Request failed (' + r.status + ')'), { status: r.status, code: d && (d.error_code || d.code) });
     return d;
   }
-  async function refresh() {
-    try { keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: ses.refresh_token } })); }
-    catch { save(null); me = null; }
+  // Only the server can end a sign-in. No internet, a busy server or a sleeping laptop just means: try again later.
+  let refreshing = null;
+  const refresh = () => (refreshing ||= renew().finally(() => { refreshing = null; }));
+  async function renew() {
+    const used = ses.refresh_token;
+    try {
+      const d = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: used } });
+      if (ses && ses.refresh_token === used) keep(d); // signed out or switched account meanwhile: leave it
+    }
+    catch (e) {
+      const ended = [400, 401, 403].includes(e.status) && /refresh_token|session|user_not_found|user_banned|invalid_grant|bad_jwt/i.test(e.code + ' ' + e.message);
+      if (!ended) { if (ses && ses.expires_at > Date.now() / 1000 + 5) return; throw new Error(e.status ? e.message : 'No internet connection'); }
+      if (ses && ses.refresh_token === used) { save(null); me = null; publish(); gated = true; authMode = 'signin'; }
+    }
   }
   const db = (p, o) => call('/rest/v1/' + p, o);
   const rpc = (fn, body) => call('/rest/v1/rpc/' + fn, { method: 'POST', body });
@@ -61,8 +81,9 @@
 
   const mustSetup = () => !ses || (me && me.id && !me.username);
   function close() { if (mustSetup()) return; if (panel) panel.remove(); panel = null; clearInterval(poll); poll = null; }
+  let asked = false; // you opened this yourself, rather than it appearing for a sign-in
   function open(t) {
-    if (t) tab = t;
+    tab = typeof t === 'string' ? t : 'profile'; asked = !!ses;
     close();
     const ac = getComputedStyle(document.documentElement).getPropertyValue('--ocm-accent').trim().split(/[ ,]+/).map(Number);
     const lum = ac.length === 3 ? (0.299 * ac[0] + 0.587 * ac[1] + 0.114 * ac[2]) / 255 : 0;
@@ -79,9 +100,12 @@
     panel.classList.remove('oca-auth');
     if (!ses) return renderLogin();
     try { await loadMe(); } catch (e) { if (!ses) return renderLogin(); toast(e.message); }
-    if (me && me.__needs2fa) return render2fa();
+    if (!me) { if (panel) panel.remove(); panel = null; return; }
+    if (me.__needs2fa) return render2fa();
     if (me && !me.username) return renderClaim();
-    const tabs = [['profile', 'Profile'], ['memory', 'Memory'], ['instructions', 'Instructions'], ['security', 'Security']];
+    // your profile lives in Settings; this panel keeps what only the account itself knows
+    if (tab === 'profile') { panel.remove(); panel = null; tab = 'memory'; if (asked) dispatchEvent(new CustomEvent('oc:settings', { detail: 'profile' })); return; }
+    const tabs = [['memory', 'Memory'], ['instructions', 'Instructions'], ['security', 'Security']];
     const b = body();
     b.replaceChildren(
       h('div', { class: 'oca-head' }, [avatar(me, 40), h('div', {}, [h('b', {}, me.display_name || me.username), h('small', {}, '@' + me.username)]), h('button', { class: 'oca-x', 'aria-label': 'Close', on: { click: close } }, '✕')]),
@@ -89,7 +113,7 @@
       h('div', { class: 'oca-pane' }),
     );
     const pane = q('.oca-pane', b);
-    ({ profile: viewProfile, memory: viewMemory, instructions: viewInstr, security: viewSecurity })[tab](pane);
+    ({ memory: viewMemory, instructions: viewInstr, security: viewSecurity })[tab](pane);
   }
 
   async function loadMe() {
@@ -367,7 +391,7 @@
     let ok = false, seq = 0, t = 0;
     const show = (kind, text) => { status.className = 'ocu-status ' + kind; status.replaceChildren(kind ? svgI(ICO[kind === 'ok' ? 'check' : kind === 'bad' ? 'x' : 'spin']) : '', h('span', {}, text)); };
     const valid = (v) => /^[a-z0-9_]{3,20}$/.test(v);
-    const taken = async (names) => { const r = await db('profiles?username=in.(' + names.map(encodeURIComponent).join(',') + ')&select=username'); return new Set((r || []).map((x) => String(x.username).toLowerCase())); };
+    const taken = async (names) => { const free = new Set(await rpc('team_names_free', { names })); return new Set(names.filter((n) => !free.has(n))); };
     const check = async () => {
       const v = u.value.trim().toLowerCase(); const my = ++seq; ok = false; go.disabled = true; sugg.replaceChildren();
       if (!v) return show('', '3 to 20 characters: letters, numbers and _');
@@ -393,7 +417,7 @@
       status, sugg,
       h('label', { for: 'ocu-display' }, 'Display name'), h('div', { class: 'ocl-in' }, [svgI(ICO.user), n]),
       err, go,
-      h('p', { class: 'ocl-fine' }, 'Your username is how friends find you. It can’t be changed later.'),
+      h('p', { class: 'ocl-fine' }, 'Your username is how friends find you. You can change it once every 30 days.'),
     ]);
     if (panel) panel.classList.add('oca-auth');
     frame(body(), [
@@ -407,34 +431,6 @@
   async function signOut() {
     try { await call('/auth/v1/logout', { method: 'POST' }); } catch {}
     save(null); me = null; publish(); gated = true; authMode = 'signin'; if (panel) render(); else open();
-  }
-
-  /* --------------------------------------------------------- profile */
-
-  function viewProfile(p) {
-    const name = h('input', { value: me.display_name || '', maxlength: '40' });
-    const call_ = h('input', { value: me.call_me || '', maxlength: '40', placeholder: 'e.g. boss, Ollie, captain' });
-    const bio = h('textarea', { maxlength: '200', rows: '2' }); bio.value = me.bio || '';
-    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, on: { change: () => busy(pic, async () => {
-      const f = file.files[0]; if (!f) return;
-      if (f.size > 2 * 1024 * 1024) throw new Error('Pick an image under 2 MB');
-      const path = `${uid()}/avatar-${Date.now()}.${(f.type.split('/')[1] || 'png')}`;
-      await call('/storage/v1/object/avatars/' + path, { method: 'POST', raw: true, body: f, headers: { 'Content-Type': f.type, 'x-upsert': 'true' } });
-      await db('profiles?id=eq.' + uid(), { method: 'PATCH', body: { avatar_url: `${URL_}/storage/v1/object/public/avatars/${path}` } });
-      render();
-    }) } });
-    const pic = h('button', { class: 'oca-btn', on: { click: () => file.click() } }, 'Change picture');
-    p.replaceChildren(
-      h('div', { class: 'oca-row' }, [avatar(me, 64), h('div', { class: 'oca-col' }, [pic, file, h('small', {}, me.email)])]),
-      h('label', {}, ['Name', name]),
-      h('label', {}, ['What should WestCode call you?', call_]),
-      h('label', {}, ['Bio', bio]),
-      h('label', {}, ['Username', h('input', { value: '@' + me.username, disabled: true, title: 'Usernames are permanent' })]),
-      h('div', { class: 'oca-row end' }, [h('button', { class: 'oca-btn ghost', on: { click: signOut } }, 'Sign out'), h('button', { class: 'oca-btn main', on: { click: (e) => busy(e.currentTarget, async () => {
-        await db('profiles?id=eq.' + uid(), { method: 'PATCH', body: { display_name: name.value, call_me: call_.value || null, bio: bio.value || null } });
-        toast('Saved'); render();
-      }) } }, 'Save')]),
-    );
   }
 
   /* ---------------------------------------------------------- memory */
@@ -508,8 +504,27 @@
   /* ------------------------------------------------------------ rail */
 
   // the app shows who you are; tell it whenever that changes
-  function publish() { memCache = null; dispatchEvent(new CustomEvent('ocm:account', { detail: me ? { username: me.username, avatar_url: me.avatar_url || null, call_me: me.call_me || null } : null })); }
-  if (ses) loadMe().catch(() => {});
+  function publish() { memCache = null; dispatchEvent(new CustomEvent('ocm:account', { detail: me ? { username: me.username, avatar_url: me.avatar_url || null, call_me: me.call_me || null, name: me.display_name || '', bio: me.bio || '', links: me.links || [], is_public: !!me.is_public, changed: me.username_changed_at || null, email: me.email || '', twoStep: (me.factors || []).some((f) => f.status === 'verified') } : null })); }
+  // without internet at the start: keep trying, you stay signed in meanwhile
+  let tries = 0;
+  const start = () => { if (ses && !me) loadMe().catch(() => { if (ses && !me) setTimeout(start, Math.min(60000, 3000 * 2 ** tries++)); }); };
+  start(); addEventListener('online', start);
+
+  const need = () => { if (!uid() || !me) throw new Error('Not connected to your account yet'); };
+  async function saveProfile(patch) {
+    need(); const ok = {}; for (const k of ['display_name', 'bio', 'links', 'is_public', 'username', 'call_me']) if (k in patch) ok[k] = patch[k];
+    try { await db('profiles?id=eq.' + uid(), { method: 'PATCH', body: ok }); }
+    catch (e) { throw /duplicate|unique/i.test(e.message) ? new Error('That username is taken') : e; }
+    await loadMe();
+  }
+  async function savePicture(blob) {
+    need(); if (!blob) return saveAvatar(null);
+    if (blob.size > 2 * 1024 * 1024) throw new Error('Pick an image under 2 MB');
+    const path = `${uid()}/avatar-${Date.now()}.${blob.type.split('/')[1] || 'webp'}`;
+    await call('/storage/v1/object/avatars/' + path, { method: 'POST', raw: true, body: blob, headers: { 'Content-Type': blob.type, 'x-upsert': 'true' } });
+    return saveAvatar(`${URL_}/storage/v1/object/public/avatars/${path}`);
+  }
+  const saveAvatar = async (avatar_url) => { await db('profiles?id=eq.' + uid(), { method: 'PATCH', body: { avatar_url } }); await loadMe(); };
 
   // the agent saves lasting facts here ({"action":"remember"}); skips exact repeats
   async function remember(text) {
@@ -523,8 +538,8 @@
     return true;
   }
   // Team (friends and shared chats) talks to the server through these; the session itself never leaves this file
-  const token = async () => { if (ses && ses.expires_at - 60 < Date.now() / 1000) await refresh(); return ses ? ses.access_token : null; };
-  window.OllieCodeAccount = { open, signOut, me: () => me, preamble, remember, rpc, token, url: URL_, key: KEY, uid: () => (ses && me && me.username && !me.__needs2fa ? uid() : null) };
+  const token = async () => { if (ses && ses.expires_at - 60 < Date.now() / 1000) await refresh().catch(() => {}); return ses ? ses.access_token : null; };
+  window.OllieCodeAccount = { open, signOut, saveProfile, savePicture, me: () => me, preamble, remember, rpc, token, url: URL_, key: KEY, uid: () => (ses && me && me.username && !me.__needs2fa ? uid() : null) };
   publish();
   // WestCode needs an account: nothing else is usable until you sign in
   if (!ses) { gated = true; authMode = 'register'; open(); }

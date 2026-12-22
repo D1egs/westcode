@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "olliecode"
-version = "2.0.0-beta.1"
+version = "2.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "enigo",
@@ -2949,6 +2949,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "ureq",
+ "windows 0.61.3",
  "xcap",
 ]
 

@@ -31,7 +31,7 @@ import './ui-system.css';
 import './seasons.css';
 import { startGlass } from './glass';
 import { TreePine, Ghost, Sun, Flower2 } from 'lucide-solid';
-import { Dynamic } from 'solid-js/web';
+import { Dynamic, Portal } from 'solid-js/web';
 
 const SEASON: Record<string, { title: string; icon: any }> = {
   xmas: { title: 'What should we build for the holidays?', icon: TreePine },
@@ -303,7 +303,7 @@ function App() {
           <Show when={!page() && panel() === 'agents'}><Safe name="Subagents"><AgentsPanel /></Safe></Show>
           <Show when={!page() && panel() === 'tasks'}><Safe name="Background tasks"><Tasks /></Safe></Show>
           <Show when={reviewAt()} keyed>{(r) => <Safe name="Review"><Covered /><Review sid={r.sid} file={r.file} onClose={() => setReviewAt(null)} /></Safe>}</Show>
-          <Show when={toastMsg()}><div class="toast" classList={{ info: !isErrorText(toastMsg()) }} role={isErrorText(toastMsg()) ? 'alert' : 'status'} title="Click to dismiss" onClick={() => setToastMsg('')}>{toastMsg()}</div></Show>
+          <Show when={toastMsg()}><Portal><div class="toast over" classList={{ info: !isErrorText(toastMsg()) }} role={isErrorText(toastMsg()) ? 'alert' : 'status'} title="Click to dismiss" onClick={() => setToastMsg('')}>{toastMsg()}</div></Portal></Show>
           <Show when={turnToast()} keyed>{(t) => (
             <div class="toast turn-toast" role="status">
               <Icon.warn /><span>{t.text}</span>

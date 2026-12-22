@@ -60,12 +60,26 @@ export function connect(): Promise<Backend> {
   return backend;
 }
 
+/** what went wrong, in words for people */
+export function plain(e: unknown): string {
+  const t = e instanceof Error ? e.message : String(e);
+  if (/failed to fetch|networkerror|load failed/i.test(t)) return 'The WestCode engine is not answering. It restarts by itself; try again in a moment.';
+  const m = /^(\d{3}) on \S+: ?([\s\S]*)$/.exec(t); if (!m) return t;
+  if (m[1] === '401') return 'WestCode lost its connection to the engine. Try again; if it stays, restart WestCode.';
+  let said = ''; try { const j = JSON.parse(m[2]); said = j.message || j.data?.message || j.error?.message || (typeof j.error === 'string' ? j.error : ''); } catch { if (!/^\s*[{<[]/.test(m[2])) said = m[2]; }
+  return said || `Something went wrong (${m[1]}). Try again.`;
+}
+/** forget the engine's address; many requests may fail at once, so only the first one counts */
+const renew = (used: Promise<Backend> | null) => { if (!used || backend === used) backend = null; };
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const b = await connect();
-  const res = await fetch(b.url + path, {
+  const ask = async () => { const b = await connect(); return fetch(b.url + path, {
     ...init,
     headers: { Authorization: b.auth, 'Content-Type': 'application/json', ...(init.headers || {}) },
-  });
+  }); };
+  const used = connect(); let res = await ask();
+  // the engine was restarted and has a new password: fetch it once and go on
+  if (res.status === 401) { renew(used); res = await ask(); }
   if (!res.ok) throw new Error(`${res.status} on ${path}: ${(await res.text()).slice(0, 200)}`);
   return res.status === 204 ? (undefined as T) : (res.json() as Promise<T>);
 }
@@ -144,9 +158,10 @@ export function subscribe(onEvent: (e: BackendEvent) => void, onState?: (up: boo
     let wait = 500;
     while (!stop) {
       try {
-        const b = await connect();
+        const used = connect(); const b = await used;
         ctl = new AbortController();
         const res = await fetch(b.url + '/api/event', { headers: { Authorization: b.auth }, signal: ctl.signal });
+        if (res.status === 401) renew(used);
         if (!res.ok || !res.body) throw new Error('event stream ' + res.status);
         onState?.(true);
         wait = 500;

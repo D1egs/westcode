@@ -9,7 +9,7 @@ fn root() -> PathBuf { PathBuf::from(std::env::var("APPDATA").unwrap_or_default(
 #[tauri::command]
 pub fn make_dir() -> String {
     let r = root();
-    for k in ["pets", "themes", "wallpapers", "done"] { let _ = std::fs::create_dir_all(r.join(k)); }
+    for k in ["pets", "themes", "wallpapers", "voices", "done"] { let _ = std::fs::create_dir_all(r.join(k)); }
     r.to_string_lossy().into_owned()
 }
 
@@ -23,7 +23,7 @@ pub async fn make_take() -> Vec<Made> {
 fn make_take_sync() -> Vec<Made> {
     let r = root();
     let mut out = Vec::new();
-    for kind in ["pets", "themes", "wallpapers"] {
+    for kind in ["pets", "themes", "wallpapers", "voices"] {
         let Ok(rd) = std::fs::read_dir(r.join(kind)) else { continue };
         for e in rd.flatten() {
             let p = e.path();

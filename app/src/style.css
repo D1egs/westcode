@@ -252,7 +252,10 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .wall::after { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: var(--wall-dim, .25); }
 .main > .wall-grain { position: absolute; z-index: 2; }
 .main > :not(.wall):not(.wall-grain) { position: relative; z-index: 1; }
-.main > .toast { position: absolute; z-index: 5; }
+/* short messages stay above Settings and every other window */
+.toast.over.over.over { position: fixed; top: 56px; left: 50%; z-index: 9100; cursor: pointer; }
+/* outranks the general rule above, which had pushed it below the window */
+.main > .toast.toast.toast { position: absolute; z-index: 60; cursor: pointer; }
 
 
 /* ================= sidebar (laid out like Claude's) ================= */

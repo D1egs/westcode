@@ -3,9 +3,9 @@
 // The reply is spoken sentence by sentence while it is written. Talk over it and it stops to listen.
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { quiet } from './quiet';
-import { Mic, MicOff, PhoneOff, Minimize2, Maximize2, ChevronDown, Check, Download, X } from 'lucide-solid';
+import { Mic, MicOff, PhoneOff, Minimize2, Maximize2, ChevronDown, Check, Download, X, Trash2 } from 'lucide-solid';
 import { Buddy } from './Buddy';
-import { CAST, castOf, KINDS } from './voice/cast';
+import { CAST, castOf, dropVoice, KINDS, myVoices } from './voice/cast';
 import { state, send, stop, answer } from './store';
 import { castVoices, downloaded, downloadSize, hasGpu, NATURAL, systemVoices, VoiceEngine, type Voice } from './voice/engine';
 import { isEcho, isHangUp, isNoise, isStop, nextChunk, sentences } from './voice/text';
@@ -21,10 +21,13 @@ export const toggleCall = () => setOpen(!open());
 
 const VOICE_KEY = 'oc:call-voice';
 const [voiceId, setVoiceId] = createSignal(localStorage.getItem(VOICE_KEY) || CAST[0].id);
+/** choose who speaks from the next call on (or right now, during one) */
+export const useVoice = (id: string) => { setVoiceId(id); localStorage.setItem(VOICE_KEY, id); };
 /** whoever you talk to also greets you on the home page */
 export const chosenCast = () => castOf(voiceId()) || CAST[0];
 const SPOKEN_MAX = 6; // sentences per message; the rest stays in the chat
 const HINT = '\n\n(Live voice call: your text is read aloud. Say what you are doing in one or two short plain sentences, then work. Keep the final answer to a few spoken sentences and leave code, tables and long lists out unless asked. Reply in the language I speak.)';
+const manner = () => { const c = castOf(voiceId()); return c?.manner ? `\n(You speak as ${c.name}. Manner: ${c.manner} This changes only how you talk, not what you do.)` : ''; };
 
 export function VoiceCall() {
   const [gpu] = createResource(open, async (o) => (o ? hasGpu() : undefined));
@@ -56,7 +59,7 @@ function Call(props: { gpu: boolean }) {
   let recent = '';             // what the agent said lately, to recognise its echo
   let recentAt = 0;
   let quietSince = Date.now();
-  let hinted: string | null = null;
+  let hinted: string | null = null; let told = '';
 
   const add = (who: Line['who'], text: string) => setLines((l) => {
     const last = l[l.length - 1];
@@ -106,7 +109,7 @@ function Call(props: { gpu: boolean }) {
     if (isStop(text)) { eng.hush(); skip(); if (live()) stop(); return; }
     quietSince = Date.now();
     const chat = sid(); const first = !chat || hinted !== chat;
-    send(text + (first ? HINT : '\n\n(voice)'), [], { display: text, onFailure: () => setNote("That didn't send. Say it again.") }).then(() => { hinted = state.active; });
+    send(text + (first || told !== voiceId() ? HINT + manner() : '\n\n(voice)'), [], { display: text, onFailure: () => setNote("That didn't send. Say it again.") }).then(() => { hinted = state.active; told = voiceId(); });
   };
 
   // ---------- lifecycle ----------
@@ -140,6 +143,9 @@ function Call(props: { gpu: boolean }) {
   });
 
   const pick = (v: Voice) => { setVoiceId(v.id); localStorage.setItem(VOICE_KEY, v.id); eng.hush(); eng.voice = v; if (stage() === 'on') { const t = v.lang === 'de' ? 'So klinge ich.' : v.cast ? `Hi, I'm ${v.name}.` : 'This is how I sound.'; recent += ' ' + t; recentAt = Date.now(); eng.say(t); } };
+  // a voice made during the call takes over at once
+  createEffect(on(voiceId, () => { if (stage() === 'on' && eng.voice.id !== voice().id) pick(voice()); }, { defer: true }));
+  const forget = (v: Voice) => { if (voice().id === v.id) pick(voices().find((x) => x.id === CAST[0].id) || voices()[0]); dropVoice(v.id); };
   const toggleMute = () => { setMuted(!muted()); eng.mute(muted()); };
 
   const mode = () => (stage() !== 'on' ? 'idle' : speaking() ? 'speaking' : hearing() ? 'listening' : live() ? (state.live[sid()!]?.verb === 'Thinking' ? 'thinking' : 'working') : muted() ? 'idle' : 'listening');
@@ -189,7 +195,10 @@ function Call(props: { gpu: boolean }) {
       <Show when={menu() && !mini()}>
         <div class="vc-cast" role="radiogroup" aria-label="Voice">
           <For each={voices().filter((v) => v.cast?.kind === 'default')}>{(v) => <button class="vc-first" role="radio" aria-checked={voice().id === v.id} onClick={() => pick(v)}><Buddy cast={v.cast!} size={30} still /><span>{v.name}</span><small>Default</small></button>}</For>
-          <For each={KINDS}>{([k, label]) => <Show when={voices().some((v) => v.cast?.kind === k)}><h5>{label}</h5><div class="vc-grid"><For each={voices().filter((v) => v.cast?.kind === k)}>{(v) => (
+          <Show when={myVoices().length}><h5>Yours</h5><div class="vc-grid"><For each={voices().filter((v) => v.cast?.mine)}>{(v) => (
+            <div class="vc-own"><button class="vc-who" role="radio" aria-checked={voice().id === v.id} title={v.cast!.manner} onClick={() => pick(v)}><Buddy cast={v.cast!} size={52} still />{v.name}<small>{v.note}</small></button>
+              <button class="vc-del" aria-label={`Delete ${v.name}`} title="Delete" onClick={() => forget(v)}><Trash2 size={12} /></button></div>)}</For></div></Show>
+          <For each={KINDS}>{([k, label]) => <Show when={voices().some((v) => v.cast?.kind === k && !v.cast.mine)}><h5>{label}</h5><div class="vc-grid"><For each={voices().filter((v) => v.cast?.kind === k && !v.cast.mine)}>{(v) => (
             <button class="vc-who" role="radio" aria-checked={voice().id === v.id} onClick={() => pick(v)}><Buddy cast={v.cast!} size={52} still />{v.name}<small>{v.note}</small></button>)}</For></div></Show>}</For>
           <details><summary>More voices</summary><For each={voices().filter((v) => !v.cast)}>{(v) => <VoiceRow v={v} on={voice().id === v.id} pick={pick} />}</For></details>
         </div>

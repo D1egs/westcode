@@ -63,7 +63,7 @@ export function ModelPicker() {
   const [room, setRoom] = createSignal(520);
   const place = () => { const r = chip.getBoundingClientRect(); const up = r.top - 60, down = innerHeight - r.bottom - 20; setBelow(down >= 440 || down > up); setRoom(Math.min(520, Math.max(up, down))); };
   const show = () => {
-    if (!state.models.length) loadModels(1);
+    loadModels(1); // shows what it has, adds what came since
     setQ(''); setProv(''); place(); setOpen(true);
     const i = rows().findIndex((r) => cur() && r.k === keyOf(cur()!)); setAt(Math.max(0, i));
     queueMicrotask(() => { const e = list?.querySelector<HTMLElement>('[data-at="true"]'); if (e && list) list.scrollTop = e.offsetTop - list.offsetTop - list.clientHeight / 2; });

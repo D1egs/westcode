@@ -1,9 +1,10 @@
+import { createSignal } from 'solid-js';
 // The voice cast: each member has a look and a voice of its own.
 // A voice is a recipe: Kokoro speaker styles blended by weight, then pace and pitch.
 export type Kind = 'default' | 'feminine' | 'masculine' | 'other';
 export type Recipe = { mix: [string, number][]; speed?: number; pitch?: number };
 export type Look = { lobes: number; depth: number; round: number; turn: number; top: string; low: string; eye: 'tall' | 'dot' | 'wide' | 'sleepy' };
-export type Cast = { id: string; name: string; note: string; kind: Kind; recipe: Recipe; look?: Look };
+export type Cast = { id: string; name: string; note: string; kind: Kind; recipe: Recipe; look?: Look; manner?: string; mine?: boolean };
 
 const c = (id: string, name: string, note: string, kind: Kind, recipe: Recipe, look: Look): Cast => ({ id: 'cast:' + id, name, note, kind, recipe, look });
 const l = (lobes: number, depth: number, round: number, turn: number, top: string, low: string, eye: Look['eye']): Look => ({ lobes, depth, round, turn, top, low, eye });
@@ -27,7 +28,32 @@ export const CAST: Cast[] = [
   c('rook', 'Rook', 'Crisp, precise', 'other', { mix: [['bf_alice', .5], ['bm_daniel', .5]], speed: 1.02 }, l(4, .16, .5, 0, '#d1343f', '#ffc4bd', 'dot')),
 ];
 export const KINDS: [Kind, string][] = [['feminine', 'Feminine'], ['masculine', 'Masculine'], ['other', 'Other']];
-export const castOf = (id: string) => CAST.find((x) => x.id === id);
+
+// ---------- voices the agent made for you (/createvoice) ----------
+/** every English speaker style the voice model ships with */
+export const STYLES = ['af_heart', 'af_alloy', 'af_aoede', 'af_bella', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam', 'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma', 'bf_isabella', 'bf_lily', 'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis'];
+const MINE = 'oc:voices';
+const num = (v: unknown, lo: number, hi: number, or: number) => (Number.isFinite(+(v as any)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +(v as any))) : or);
+const str = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+/** checks what the agent wrote; anything odd falls back to something that works */
+export function readVoice(j: any): Cast {
+  const name = str(j?.name, 24); if (!name) throw new Error('the voice has no name');
+  const mix = Object.entries((j.mix && typeof j.mix === 'object' ? j.mix : {}) as Record<string, unknown>).filter(([k, w]) => STYLES.includes(k) && +(w as any) > 0).slice(0, 4).map(([k, w]) => [k, num(w, .01, 100, 1)] as [string, number]);
+  if (!mix.length) throw new Error('it names no known speaker style');
+  const sum = mix.reduce((n, [, w]) => n + w, 0); const k = j.look || {};
+  const hex = (v: unknown, or: string) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : or);
+  const kind: Kind = ['feminine', 'masculine', 'other'].includes(j.kind) ? j.kind : 'other';
+  return { id: 'mine:' + name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'), name, note: str(j.note, 28) || 'Made for you', kind, mine: true, manner: str(j.manner, 300) || undefined,
+    recipe: { mix: mix.map(([s, w]) => [s, +(w / sum).toFixed(3)]), speed: num(j.speed, .75, 1.3, 1), pitch: num(j.pitch, .8, 1.25, 1) },
+    look: { lobes: Math.round(num(k.lobes, 2, 12, 6)), depth: num(k.depth, .03, .2, .09), round: num(k.round, 0, 1, 1), turn: num(k.turn, 0, 180, 0), top: hex(k.top, '#6b7280'), low: hex(k.low, '#e5e7eb'), eye: ['tall', 'dot', 'wide', 'sleepy'].includes(k.eye) ? k.eye : 'tall' } };
+}
+const [mine, setMine] = createSignal<Cast[]>((() => { try { return (JSON.parse(localStorage.getItem(MINE) || '[]') as any[]).flatMap((v) => { try { return [readVoice({ ...v, mix: Object.fromEntries(v.recipe.mix), speed: v.recipe.speed, pitch: v.recipe.pitch })]; } catch { return []; } }); } catch { return []; } })());
+export const myVoices = mine;
+const keep = (l: Cast[]) => { setMine(l); localStorage.setItem(MINE, JSON.stringify(l)); };
+export const addVoice = (v: Cast) => keep([v, ...mine().filter((x) => x.id !== v.id)].slice(0, 24));
+export const dropVoice = (id: string) => keep(mine().filter((x) => x.id !== id));
+export const allCast = () => [...CAST, ...mine()];
+export const castOf = (id: string) => allCast().find((x) => x.id === id);
 
 /** the closed outline of a character, in a 200 by 200 box; `wob` moves it a little */
 export function outline(k: Look, wob = 0, puff = 0): string {

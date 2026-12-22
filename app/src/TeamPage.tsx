@@ -12,6 +12,8 @@ import { ask } from './dialog';
 import { baseName } from './api';
 import { state, open } from './store';
 import { offline } from './account';
+import { LinkIcon, linkName } from './links';
+import './profile.css';
 import { toast } from './ui';
 import { team, me, act, rpc, refresh, openRoom, older, seen, typing, roomName, who, hostHere, hosting, dirs, setDir, modelFor, setModelFor, runOf, apply, resolve, revise, retry, overlap, touchy, busy, OPEN, setTeamOn, briefOf, chatTitle, msgOf, lastLine, type Room, type Task, type Msg, type Person, type RoomLine, type Status } from './team';
 import './team.css';
@@ -66,6 +68,7 @@ export function Team(props: { onClose: () => void }) {
           <Show when={draft()} keyed fallback={<Show when={team.open} fallback={<Friends />}><Show when={room()?.id} keyed fallback={<div class="cw-empty"><span class="lib-spin" /></div>}>{(id) => <RoomView id={id} />}</Show></Show>}>{(d) => <NewChat d={d} onClose={() => setDraft(null)} />}</Show>
         </Show>
       </section>
+      <Show when={looking()} keyed>{(x) => <ProfileCard p={x} />}</Show>
     </div>);
 }
 
@@ -76,8 +79,36 @@ function SignedOut() {
     <Show when={!offline()}><button class="btn primary" onClick={() => (acct()?.uid?.() ? refresh() : acct()?.open?.())}>{acct()?.uid?.() ? 'Try again' : 'Sign in'}</button></Show></div>;
 }
 
+type Shown = Person & { open: boolean; bio?: string | null; links?: string[]; since?: string };
+const [looking, setLooking] = createSignal<Person | null>(null);
+/** someone's profile: bio and links when they share them with you */
+function ProfileCard(q: { p: Person }) {
+  const [x, setX] = createSignal<Shown | null>(null); const [err, setErr] = createSignal(''); let box!: HTMLDivElement;
+  const shut = () => setLooking(null);
+  onMount(() => {
+    const was = document.activeElement as HTMLElement | null; box.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); }
+      if (e.key !== 'Tab') return; // stay inside the card
+      const all = [...box.querySelectorAll<HTMLElement>('button, a[href]')], first = all[0], last = all[all.length - 1], at = document.activeElement;
+      if (e.shiftKey ? at === first || at === box : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); } };
+    addEventListener('keydown', key, true); onCleanup(() => { removeEventListener('keydown', key, true); was?.focus?.(); });
+    rpc<Shown>('profile', { person: q.p.id }).then(setX, (e) => setErr(msgOf(e)));
+  });
+  return <div class="cw-prof" onPointerDown={(e) => { if (e.target === e.currentTarget) shut(); }}><div role="dialog" aria-modal="true" aria-label={`Profile of ${q.p.name}`} tabIndex={-1} ref={box}>
+    <button class="tb-btn x" aria-label="Close" title="Close" onClick={shut}><X size={16} /></button>
+    <header><Face p={q.p} size={84} /><b>{x()?.name || q.p.name}</b><small>@{x()?.username || q.p.username}</small></header>
+    <Show when={x()} fallback={<small style={{ 'text-align': 'center' }}>{err() || 'Loading…'}</small>}>
+      <Show when={x()!.open} fallback={<small style={{ 'text-align': 'center' }}>This profile is only open to friends.</small>}>
+        <Show when={x()!.bio}><p>{x()!.bio}</p></Show>
+        <Show when={x()!.links?.length}><div class="cw-links"><For each={x()!.links}>{(l) => <a href={l} title={l} onClick={(e) => { e.preventDefault(); invoke('open_external', { url: l }).catch((er) => toast(msgOf(er))); }}><LinkIcon url={l} /><span>{linkName(l)}</span></a>}</For></div></Show>
+        <Show when={!x()!.bio && !x()!.links?.length}><small style={{ 'text-align': 'center' }}>Nothing here yet.</small></Show>
+      </Show>
+    </Show></div></div>;
+}
+const Look = (q: { p: Person; children: JSX.Element }) => <button class="cw-open" title={`Profile of ${q.p.name}`} aria-label={`Profile of ${q.p.name}`} onClick={() => setLooking(q.p)}>{q.children}</button>;
+
 function PersonRow(p: { p: Person; note?: string; children?: JSX.Element; on?: boolean }) {
-  return <div class="cw-person"><Face p={p.p} size={32} on={p.on} /><span class="cw-lt"><b>{p.p.name}</b><small>{p.note || '@' + p.p.username}</small></span><span class="cw-acts">{p.children}</span></div>;
+  return <div class="cw-person"><Look p={p.p}><Face p={p.p} size={32} on={p.on} /></Look><span class="cw-lt"><b>{p.p.name}</b><small>{p.note || '@' + p.p.username}</small></span><span class="cw-acts">{p.children}</span></div>;
 }
 
 function Friends() {
@@ -154,7 +185,7 @@ function RoomView(props: { id: string }) {
   return (
     <div class="cw-room" classList={{ sided: !!side() }}>
       <header class="cw-head">
-        <Show when={other()} fallback={<span class="cw-ic big">{agent() ? <Bot size={18} /> : <Users size={18} />}</span>}><Face p={other()} size={36} on={here().includes(other()!.id)} /></Show>
+        <Show when={other()} fallback={<span class="cw-ic big">{agent() ? <Bot size={18} /> : <Users size={18} />}</span>}><Look p={other()!}><Face p={other()} size={36} on={here().includes(other()!.id)} /></Look></Show>
         <div class="cw-ht"><b>{line() ? roomName(line()!) : r().title}</b><small><Show when={agent()} fallback={r().kind === 'direct' ? (here().some((x) => x !== me()) ? 'Here now' : '@' + (other()?.username || '')) : `${r().members.length} people`}>{r().project}<span class="cw-host" classList={{ on: hostHere(r()) }}>{hostHere(r()) ? 'Agent ready' : own() ? (dirs[r().id] ? 'Agent starting' : 'No folder on this computer') : 'Owner is away, tasks wait'}</span></Show></small></div>
         <Show when={r().kind !== 'direct'}><div class="cw-faces"><For each={r().members.slice(0, 5)}>{(m) => <span title={`${m.name}${here().includes(m.id) ? ' is here' : ''}`}><Face p={m} size={24} on={here().includes(m.id)} /></span>}</For></div></Show>
         <Show when={friend()}><button class="tb-btn" title="Video call" aria-label="Video call" disabled={!!call()} onClick={() => void startCall(r().id, other()!, true)}><Video size={17} /></button><button class="tb-btn" title="Call" aria-label="Call" disabled={!!call()} onClick={() => void startCall(r().id, other()!, false)}><Phone size={16} /></button></Show>

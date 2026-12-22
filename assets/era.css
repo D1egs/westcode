@@ -34,7 +34,8 @@ h1.split .w>span{background:linear-gradient(180deg,#fff 30%,#9a9a9a);-webkit-bac
 /* a light follows the pointer over cards */
 .glow{position:relative;isolation:isolate}
 .glow::before{content:"";position:absolute!important;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--x,50%) var(--y,50%),rgb(255 255 255/.13),transparent 70%)}
-.steps li.glow::before{content:""!important;display:block!important;width:auto;height:auto;margin:0}
+/* the step cards once had a numbered circle here: undo its shape and colour, or it fills the card on hover */
+.steps li.glow::before{content:""!important;display:block!important;width:auto;height:auto;margin:0;border-radius:inherit;background:radial-gradient(260px circle at var(--x,50%) var(--y,50%),rgb(255 255 255/.13),transparent 70%)}
 .glow:hover::before{opacity:1}
 #bar{position:fixed;top:0;left:0;height:2px;width:100%;z-index:11;background:#fff;transform:scaleX(0);transform-origin:0 0}
 .btn.primary{position:relative;overflow:hidden}

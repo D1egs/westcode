@@ -81,7 +81,7 @@ export const state = s;
 
 const [error, setError] = createSignal<string | null>(null);
 export { error };
-const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+const fail = (e: unknown) => setError(api.plain(e));
 export const clearError = () => setError(null);
 
 let refreshVersion = 0;
@@ -339,13 +339,27 @@ function onEvent(e: api.BackendEvent) {
 export async function loadModels(tries = 15) {
   for (let i = 0; i < tries; i++) {
     const list = await api.listModels().catch(() => []);
-    if (list.length) { set('models', list); return; }
+    const keys = (l: { providerID: string; id: string }[]) => l.map((m) => m.providerID + '/' + m.id).join();
+    if (list.length) { if (keys(list) !== keys(s.models)) set('models', list); return; }
     await new Promise((r) => setTimeout(r, 1000 + i * 500));
   }
 }
 
+/** the engine names no default model either until its list is ready */
+async function firstModel(): Promise<ModelRef | null> {
+  for (let i = 0; i < 15; i++) {
+    const m = await api.defaultModel().catch(() => null);
+    if (m?.id) return { id: m.id, providerID: m.providerID };
+    if (s.draftModel) return null;
+    await new Promise((r) => setTimeout(r, 1000 + i * 500));
+  }
+  return null;
+}
+
 export async function loadFreebuff() {
   try { set('freebuff', await api.freebuff()); } catch { set('freebuff', null); }
+  // signed in but its models are not listed here: the engine added them after this window asked
+  if (s.freebuff?.connected && s.models.length && !s.models.some((m) => m.providerID === 'freebuff')) await loadModels(1);
 }
 
 export async function start() {
@@ -362,12 +376,13 @@ export async function start() {
   refreshSessions();
   setTimeout(() => import('./commands').then((c) => c.loadProjectCommands(s.project || s.sessions[0]?.location?.directory || '')).catch(() => {}), 2500);
   try {
-    loadModels();
+    // providers join the engine's list one after another, so the first answer may be incomplete
+    loadModels().then(() => { for (const t of [3000, 10_000, 30_000]) setTimeout(() => loadModels(1), t); });
     const saved = localStorage.getItem('oc:model');
     // a new chat uses the model you last picked, else your latest chat's model, else the backend default
     const recent = (await api.listSessions().catch(() => []))[0]?.model;
-    const def = saved ? JSON.parse(saved) : recent ?? (await api.defaultModel().then((m) => ({ id: m.id, providerID: m.providerID })));
-    set('draftModel', def);
+    const def = saved ? JSON.parse(saved) : recent ?? (await firstModel());
+    if (def && !s.draftModel) set('draftModel', def); // keep one you picked while this waited
   } catch (e) { fail(e); }
 }
 

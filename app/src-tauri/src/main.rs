@@ -34,6 +34,7 @@ mod update;
 mod accounts;
 mod collab;
 mod import;
+mod session;
 
 const PORT: &str = "3085";
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -103,13 +104,21 @@ fn healthy(b: &Backend) -> bool {
         .call()
     {
         Ok(_) => true,
-        Err(ureq::Error::Status(code, _)) => code < 500,
+        // 401: something answers there, but this password is not (or no longer) its password
         Err(_) => false,
     }
 }
 
+/// the usual port, or a free one when something we cannot sign in to already sits on it
+fn free_port() -> String {
+    let usual = std::net::TcpListener::bind(("127.0.0.1", PORT.parse::<u16>().unwrap_or(0)));
+    if usual.is_ok() { return PORT.into(); }
+    std::net::TcpListener::bind(("127.0.0.1", 0)).ok().and_then(|l| l.local_addr().ok()).map_or(PORT.into(), |a| a.port().to_string())
+}
+
 fn ensure_backend(shell: &Shell) -> Result<Backend, String> {
-    if let Some(b) = shell.backend.lock().unwrap().clone() {
+    let known = shell.backend.lock().unwrap().clone(); // let go of the lock before asking the engine
+    if let Some(b) = known {
         if healthy(&b) {
             return Ok(b);
         }
@@ -118,9 +127,19 @@ fn ensure_backend(shell: &Shell) -> Result<Backend, String> {
         *shell.backend.lock().unwrap() = Some(b.clone());
         return Ok(b);
     }
+    // one start at a time; whoever waited looks again first
+    static STARTING: Mutex<()> = Mutex::new(());
+    let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(b) = read_service().filter(healthy) {
+        *shell.backend.lock().unwrap() = Some(b.clone());
+        return Ok(b);
+    }
+    // an engine that is just closing (an update, a quick restart) frees the port within a moment
+    let mut port = free_port();
+    for _ in 0..12 { if port == PORT { break; } std::thread::sleep(Duration::from_millis(250)); port = free_port(); }
     let cli = cli_path();
     Command::new(&cli)
-        .args(["serve", "--service", "--hostname", "127.0.0.1", "--port", PORT])
+        .args(["serve", "--service", "--hostname", "127.0.0.1", "--port", &port])
         .env("XDG_STATE_HOME", state_home())
         .creation_flags(NO_WINDOW)
         .spawn()
@@ -257,7 +276,7 @@ fn main() {
             w.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![import::import_scan, import::import_chat, backend, accounts::account_list, accounts::account_key, accounts::account_login, open_external, pet::pet_cmd, pick_folder, pick_files, save_paste, smart::search_chats, smart::classify, smart::auto_approve, update::update_check, update::update_install, make::make_dir, make::app_mode, make::set_app_mode, make::make_take, themes::theme_palette, themes::themes, reveal, files::list_files, files::save_text, files::notify, files::apply_file_ops, files::project_context, files::project_commands, files::run_hook, files::hook_peek, artifact::set_artifact, kit::kit_3d, artifact::open_artifact, oauth::oauth_listen, oauth::oauth_result, explorer::list_dir, explorer::git_status, explorer::git_branch, apps::apps_list, apps::apps_connect, apps::apps_open, apps::create_vault, apps::vault_clone, kb::kb_save_resources, kb::kb_exe, discover::discover_sync, discover::discover_index, discover::discover_repo, discover::discover_check_links, discover::mcp_audit, voice::voice_typing, catalog::skill_set, catalog::skill_migrate, catalog::skill_list, catalog::mcp_set, catalog::mcp_names, catalog::restart_app, catalog::studio_mcp_path, catalog::obsidian_vaults, explorer::read_preview, explorer::reveal_file, explorer::open_path, browser::browser_open, browser::browser_bounds, browser::browser_show, browser::browser_reload, browser::browser_close, terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, checkpoint::cp_snapshot, checkpoint::cp_restore, collab::team_repo, collab::team_init, collab::team_open, collab::team_work, collab::team_apply, collab::team_refresh, collab::team_close])
+        .invoke_handler(tauri::generate_handler![session::session_keep, session::session_read, import::import_scan, import::import_chat, backend, accounts::account_list, accounts::account_key, accounts::account_login, open_external, pet::pet_cmd, pick_folder, pick_files, save_paste, smart::search_chats, smart::classify, smart::auto_approve, update::update_check, update::update_install, make::make_dir, make::app_mode, make::set_app_mode, make::make_take, themes::theme_palette, themes::themes, reveal, files::list_files, files::save_text, files::notify, files::apply_file_ops, files::project_context, files::project_commands, files::run_hook, files::hook_peek, artifact::set_artifact, kit::kit_3d, artifact::open_artifact, oauth::oauth_listen, oauth::oauth_result, explorer::list_dir, explorer::git_status, explorer::git_branch, apps::apps_list, apps::apps_connect, apps::apps_open, apps::create_vault, apps::vault_clone, kb::kb_save_resources, kb::kb_exe, discover::discover_sync, discover::discover_index, discover::discover_repo, discover::discover_check_links, discover::mcp_audit, voice::voice_typing, catalog::skill_set, catalog::skill_migrate, catalog::skill_list, catalog::mcp_set, catalog::mcp_names, catalog::restart_app, catalog::studio_mcp_path, catalog::obsidian_vaults, explorer::read_preview, explorer::reveal_file, explorer::open_path, browser::browser_open, browser::browser_bounds, browser::browser_show, browser::browser_reload, browser::browser_close, terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, checkpoint::cp_snapshot, checkpoint::cp_restore, collab::team_repo, collab::team_init, collab::team_open, collab::team_work, collab::team_apply, collab::team_refresh, collab::team_close])
         .build(tauri::generate_context!())
         .expect("failed to build WestCode")
         .run(|app, event| {

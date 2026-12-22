@@ -52,3 +52,8 @@ html[data-scheme="light"] .vc { box-shadow: 0 18px 48px rgb(0 0 0 / .14), 0 0 0 
 .vc-mini .vc-status { padding-right: 4px; max-width: 200px; white-space: nowrap; }
 .vc-mini .vc-btn { width: 34px; height: 34px; }
 @media (prefers-reduced-motion: reduce) { .vc { animation: none; } }
+
+/* voices you had made */
+.vc-own { position: relative; display: grid; }
+.vc-del { position: absolute; top: 0; right: 0; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--panel); color: var(--dim); cursor: pointer; opacity: 0; transition: opacity .15s; }
+.vc-own:is(:hover, :focus-within) .vc-del { opacity: 1; } .vc-del:hover { color: var(--text); }

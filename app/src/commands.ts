@@ -4,7 +4,7 @@
 import { open, pickAgent, state, rename, titleOf, type SendOpts } from './store';
 import { compact, forkAt } from './agentx';
 import { setPanel } from './ui';
-import { MAKE_PET, MAKE_THEME, MAKE_WALL, watchMake } from './make';
+import { MAKE_PET, MAKE_THEME, MAKE_WALL, MAKE_VOICE, watchMake } from './make';
 import { prefs, setPref, pickTheme, themeList, WALLPAPERS } from './prefs';
 
 export type Cmd = { n: string; a?: string; d: string; local?: (arg: string) => string | void; wrap?: (task: string) => string; seat?: SendOpts['seat']; bare?: boolean };
@@ -30,6 +30,7 @@ Task: ${t}` },
   { n: 'makepet', a: '[idea]', d: 'Have the agent draw you a new pet', wrap: (t) => { watchMake(); return MAKE_PET(t); }, bare: true },
   { n: 'maketheme', a: '[idea]', d: 'Have the agent design a theme', wrap: (t) => { watchMake(); return MAKE_THEME(t); }, bare: true },
   { n: 'makewallpaper', a: '[idea]', d: 'Have the agent make a wallpaper', wrap: (t) => { watchMake(); return MAKE_WALL(t); }, bare: true },
+  { n: 'createvoice', a: '[how it should sound]', d: 'Have the agent make its own voice for calls', wrap: (t) => { watchMake(); return MAKE_VOICE(t); }, bare: true },
   { n: 'plan', a: '<task>', d: 'Plan first, change nothing until you say go', wrap: PLAN, seat: 'hard' },
   { n: 'review', d: 'Review uncommitted changes for bugs', wrap: P('Review my uncommitted changes (git diff) for bugs, risky edits and missing cases. List findings by severity with file:line. Do not change anything.'), seat: 'hard', bare: true },
   { n: 'test', a: '[what]', d: 'Write and run tests', wrap: P('Write tests for this and run them. Report what passed and what failed.'), seat: 'hard', bare: true },

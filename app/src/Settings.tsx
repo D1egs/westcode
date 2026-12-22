@@ -1,6 +1,5 @@
 import { update, updating, checked, checkUpdate, installUpdate } from './updates';
 declare const __V: string;
-import { Avatar, choosePic, clearPic, myPic } from './Avatar';
 import { ask } from './dialog';
 import { Usage, McpServers } from './SettingsX';
 import { ConnectedApps } from './Apps';
@@ -9,12 +8,13 @@ import { prefs, setPref, type Prefs } from './prefs';
 import { PERM_MODES, setPerm } from './Composer';
 import { freebuffStart, freebuffPoll, freebuffLogout } from './api';
 import { loadFreebuff } from './store';
-import { account, offline, setMode as setAppMode } from './account';
+import { account, acct, offline, setMode as setAppMode } from './account';
+import { ProfileSettings } from './ProfileSettings';
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from './ui';
 import { ci, setOn, choose, saveSet, removeSet, MAX } from './instructions';
 import { state, pickModel, currentModel } from './store';
-import { connect, api } from './api';
+import { connect, api, plain } from './api';
 import { Icon } from './icons';
 import { MemorySettings, RulesSettings } from './MemorySettings';
 import { ImportSettings } from './ImportSettings';
@@ -67,23 +67,15 @@ function Segmented<T extends string | number>(props: { value: T; options: { id: 
 const WORK = ['Software engineering', 'Web development', 'Game development', 'Data science', 'Design', 'Product', 'Student', 'Research', 'Other'];
 
 function Profile() {
-  return (
-    <>
-      <h2>Profile</h2>
-      <div class="group">
-        <Row title="Profile photo">
-          <label class="pfp-pick" title="Change photo"><Avatar src={account.me?.avatar_url} size={40} /><span class="pfp-edit"><Icon.pencil /></span>
-            <input type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) choosePic(f); e.currentTarget.value = ''; }} /></label>
-          <Show when={myPic()}><button class="link" onClick={clearPic}>Remove</button></Show>
-        </Row>
-        <Row title="Full name"><input class="inp" value={prefs.profileName} placeholder="Your name" onChange={(e) => setPref('profileName', e.currentTarget.value.trim())} /></Row>
-        <Row title="What should WestCode call you?"><input class="inp" value={prefs.callMe} placeholder="Nickname" onChange={(e) => setPref('callMe', e.currentTarget.value.trim())} /></Row>
-        <Row title="What best describes your work?"><PickerSelect value={prefs.work} onChange={(v) => setPref('work', v)} items={[{ id: '', label: 'Select' }, ...WORK.map((w) => ({ id: w, label: w }))]} /></Row>
-      </div>
-      <h3 class="s-h3">Personal preferences</h3>
-      <textarea class="inp wide" rows={4} maxLength={2000} value={prefs.personal} placeholder="e.g. I use TypeScript and Rust. Keep explanations short." onChange={(e) => setPref('personal', e.currentTarget.value.trim())} />
-    </>
-  );
+  return <ProfileSettings more={<>
+    <h3 class="s-h3">How WestCode treats you</h3>
+    <div class="group">
+      <Row title="What should WestCode call you?"><input class="inp" maxLength={40} value={prefs.callMe || account.me?.call_me || ''} placeholder="Nickname" onChange={(e) => { const v = e.currentTarget.value.trim(); setPref('callMe', v); if (account.me) acct()?.saveProfile({ call_me: v || null }).catch((x) => toast(plain(x))); }} /></Row>
+      <Row title="What best describes your work?"><PickerSelect value={prefs.work} onChange={(v) => setPref('work', v)} items={[{ id: '', label: 'Select' }, ...WORK.map((w) => ({ id: w, label: w }))]} /></Row>
+    </div>
+    <h3 class="s-h3">Personal preferences</h3>
+    <textarea class="inp wide" rows={4} maxLength={2000} value={prefs.personal} placeholder="e.g. I use TypeScript and Rust. Keep explanations short." onChange={(e) => setPref('personal', e.currentTarget.value.trim())} />
+  </>} />;
 }
 
 function General() {
@@ -363,7 +355,7 @@ function Accounts() {
         if (st && st.ok === false) throw new Error(st.error || 'sign-in failed');
       }
       setBusy('Timed out. Try again.');
-    } catch (e) { setBusy(String(e instanceof Error ? e.message : e)); }
+    } catch (e) { setBusy(plain(e)); }
   };
   const signOut = async () => { if (!(await ask('Sign out of Freebuff?\n\nFree models stop working until you sign in again.', { ok: 'Sign out', danger: true }))) return; await freebuffLogout().catch(() => {}); loadFreebuff(); };
   const q = () => fb()?.quota;
@@ -397,7 +389,7 @@ function Accounts() {
         </Row>
         <Show when={!offline()}>
           <Row title={account.me?.username ? '@' + account.me.username : 'Not signed in'} note="Profile, memory, custom instructions and security. Friends and shared chats are on the Team page. Your preferences lead each new chat.">
-            <button class="btn" onClick={() => (window as any).OllieCodeAccount?.open()}>{account.me ? 'Open' : 'Sign in'}</button>
+            <button class="btn" onClick={() => acct()?.open(account.me ? 'memory' : undefined)}>{account.me ? 'Open' : 'Sign in'}</button>
           </Row>
         </Show>
       </div>
@@ -458,6 +450,7 @@ function About() {
 
 export function Settings(props: { onClose: () => void; tab?: Tab }) {
   const [tab, setTab] = createSignal<Tab>(props.tab || 'profile');
+  createEffect(on(() => props.tab, (t) => { if (t) setTab(t); }, { defer: true }));
   createEffect(on(() => props.tab, (t) => { if (t) setTab(t as any); }, { defer: true }));
   // Appearance lives in Looks now
   // a button that vanishes when clicked takes the focus with it; Escape still has to close this

@@ -192,3 +192,6 @@ html[data-wall-on="1"] .looks { background: color-mix(in srgb, var(--bg) 80%, tr
 
 /* neutral style for confirmations and progress; red stays for real errors */
 .toast.info { background: color-mix(in srgb, var(--panel) 92%, var(--text) 8%); border-color: var(--line); }
+
+/* a text box is as tall as its rows, not one line */
+textarea.inp.inp { height: auto; padding: 8px 10px; line-height: 1.5; }
