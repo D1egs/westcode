@@ -33,6 +33,14 @@
 .pf-ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--text) 7%, transparent); }
 .pf-acc { display: flex; align-items: center; gap: 8px; padding: 6px 0 20px; }
 .pf-acc .btn { display: inline-flex; align-items: center; gap: 7px; }
+.pf-bye { display: inline-flex; align-items: center; gap: 8px; padding: 6px 0; margin-bottom: 20px; border: 0; background: none; color: var(--bad); font: 500 13px var(--ui); cursor: pointer; }
+.pf-bye:hover { text-decoration: underline; }
+.pf-del { display: flex; flex-direction: column; gap: 10px; padding: 16px; margin-bottom: 24px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.pf-del p { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.pf-del label { font-size: 13px; }
+.pf-del label { display: block; } .pf-del label .inp { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; }
+.pf-del .pf-u { justify-content: flex-end; }
+.pf-del .danger { background: var(--bad); border-color: var(--bad); color: #fff; } .pf-del .danger:disabled { opacity: .45; }
 /* a friend's profile */
 .cw-links { display: flex; flex-direction: column; gap: 6px; }
 .cw-links a { flex: none; color: var(--text); text-decoration: none; }

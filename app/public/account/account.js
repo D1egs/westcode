@@ -524,6 +524,19 @@
     await call('/storage/v1/object/avatars/' + path, { method: 'POST', raw: true, body: blob, headers: { 'Content-Type': blob.type, 'x-upsert': 'true' } });
     return saveAvatar(`${URL_}/storage/v1/object/public/avatars/${path}`);
   }
+  /** for good: pictures first, then everything else in one step on the server */
+  async function deleteAccount(name) {
+    need();
+    if (String(name).trim().replace(/^@/, '').toLowerCase() !== me.username.toLowerCase()) throw new Error('That is not your username');
+    for (let i = 0; i < 20; i++) {
+      const files = await call('/storage/v1/object/list/avatars', { method: 'POST', body: { prefix: uid(), limit: 100 } });
+      if (!files || !files.length) break;
+      const gone = await call('/storage/v1/object/avatars', { method: 'DELETE', body: { prefixes: files.map((f) => uid() + '/' + f.name) } });
+      if (!gone || !gone.length) throw new Error('Your profile pictures could not be deleted. Nothing else was changed; try again.');
+    }
+    await rpc('team_account_delete', { confirm: name });
+    save(null); me = null; publish(); gated = true; authMode = 'signin'; if (panel) render(); else open();
+  }
   const saveAvatar = async (avatar_url) => { await db('profiles?id=eq.' + uid(), { method: 'PATCH', body: { avatar_url } }); await loadMe(); };
 
   // the agent saves lasting facts here ({"action":"remember"}); skips exact repeats
@@ -539,7 +552,7 @@
   }
   // Team (friends and shared chats) talks to the server through these; the session itself never leaves this file
   const token = async () => { if (ses && ses.expires_at - 60 < Date.now() / 1000) await refresh().catch(() => {}); return ses ? ses.access_token : null; };
-  window.OllieCodeAccount = { open, signOut, saveProfile, savePicture, me: () => me, preamble, remember, rpc, token, url: URL_, key: KEY, uid: () => (ses && me && me.username && !me.__needs2fa ? uid() : null) };
+  window.OllieCodeAccount = { open, signOut, saveProfile, savePicture, deleteAccount, me: () => me, preamble, remember, rpc, token, url: URL_, key: KEY, uid: () => (ses && me && me.username && !me.__needs2fa ? uid() : null) };
   publish();
   // WestCode needs an account: nothing else is usable until you sign in
   if (!ses) { gated = true; authMode = 'register'; open(); }

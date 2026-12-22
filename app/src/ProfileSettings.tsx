@@ -1,6 +1,6 @@
 // Your profile: what friends see, and who else may see it. Saves by itself when you leave a field.
 import { createSignal, For, Show, type JSX } from 'solid-js';
-import { Globe, Lock, LogOut, Plus, ShieldCheck, X } from 'lucide-solid';
+import { Globe, Lock, LogOut, Plus, ShieldCheck, Trash2, X } from 'lucide-solid';
 import { account, acct, offline } from './account';
 import { Avatar, choosePic, clearPic, myPic } from './Avatar';
 import { prefs, setPref } from './prefs';
@@ -19,6 +19,12 @@ function Field(p: { t: string; n?: string; max?: number; len?: number; children:
 
 export function ProfileSettings(p: { more: JSX.Element }) {
   let file!: HTMLInputElement;
+  const [bye, setBye] = createSignal<string | null>(null); // the username typed to confirm
+  const sure = () => (bye() || '').trim().replace(/^@/, '').toLowerCase() === me()?.username?.toLowerCase();
+  const remove = async () => {
+    if (!sure() || busy()) return; setBusy(true);
+    try { await acct()!.deleteAccount(bye()!); clearPic(); setPref('profileName', ''); setBye(null); toast('Your account is deleted'); } catch (e) { toast(say(e)); } finally { setBusy(false); }
+  };
   const me = () => account.me;
   const on = () => !offline() && !!me()?.username;
   const [name, setName] = createSignal<string | null>(null);
@@ -104,6 +110,15 @@ export function ProfileSettings(p: { more: JSX.Element }) {
       <div class="pf-acc"><span><b>{me()!.email}</b><small>{me()!.twoStep ? 'Two-step sign-in is on' : 'Two-step sign-in is off'}</small></span>
         <button class="btn" onClick={() => acct()!.open('security')}><ShieldCheck size={14} />Security</button>
         <button class="btn" onClick={async () => { if (await ask('Sign out of WestCode?\n\nYour chats stay on this PC.', { ok: 'Sign out', danger: true })) await acct()!.signOut(); }}><LogOut size={14} />Sign out</button></div>
+      <Show when={bye() !== null} fallback={<button class="pf-bye" onClick={() => setBye('')}><Trash2 size={14} />Delete account</button>}>
+        <div class="pf-del" role="group" aria-label="Delete account" onKeyDown={esc(() => setBye(null))}>
+          <b>Delete your account for good?</b>
+          <p>This removes your profile, picture, memories, friends, direct messages and the chats you own, also for the people in them. Your messages in other people's chats are emptied. Tasks you gave the agent there stay, without your name.</p>
+          <p>Chats with the agent and your projects on this PC stay.</p>
+          <label>Type <b>{me()!.username}</b> to confirm<input class="inp" autocomplete="off" spellcheck={false} value={bye()!} ref={(el) => queueMicrotask(() => { el.focus(); el.scrollIntoView({ block: 'center' }); })} onInput={(e) => setBye(e.currentTarget.value)} onKeyDown={enter(remove)} /></label>
+          <div class="pf-u"><button class="btn" disabled={busy()} onClick={() => setBye(null)}>Cancel</button><button class="btn danger" disabled={!sure() || busy()} onClick={remove}>{busy() ? 'Deleting…' : 'Delete forever'}</button></div>
+        </div>
+      </Show>
     </Show>
   </div>;
 }

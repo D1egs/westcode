@@ -39,7 +39,7 @@ async function newerSession() {
     localStorage.setItem(SK + ':at', String(kept.at));
   } catch { /* unreadable: the web view's own copy stays */ }
 }
-type Acct = { open: (tab?: string) => void; signOut: () => Promise<void>; saveProfile: (p: Record<string, unknown>) => Promise<void>; savePicture: (b: Blob | null) => Promise<void> };
+type Acct = { open: (tab?: string) => void; signOut: () => Promise<void>; saveProfile: (p: Record<string, unknown>) => Promise<void>; savePicture: (b: Blob | null) => Promise<void>; deleteAccount: (username: string) => Promise<void> };
 export const acct = () => (window as any).OllieCodeAccount as Acct | undefined;
 
 type Bridge = { rpc: <T>(fn: string, body: Record<string, unknown>) => Promise<T>; token: () => Promise<string | null>; uid: () => string | null; url: string; key: string };

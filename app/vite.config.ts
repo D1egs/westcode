@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
 export default defineConfig({
   plugins: [solid()],
-  define: { __V: JSON.stringify(process.env.npm_package_version || '2.0.0-beta.2') },
+  define: { __V: JSON.stringify(process.env.npm_package_version || '2.0.0-beta.3') },
   worker: { format: 'es' },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
