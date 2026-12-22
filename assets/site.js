@@ -38,16 +38,25 @@
   // release notes are Markdown: headings, lists, quotes, tables, bold, code and links
   const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (m, a, u) => `<a href="${/^https:\/\/(github\.com|d1egs\.github\.io)\//.test(u.replace(/&amp;/g, '&')) ? u : '#'}">${a}</a>`);
+  // the notes also carry GitHub-only HTML (centred badges, folded parts): keep the words, drop the tags. Every release lists its files below.
+  const plain = (t) => t.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<a\b[^>]*>\s*(?:<img\b[^>]*>\s*)+<\/a>/gi, '').replace(/<img\b[^>]*>/gi, '').replace(/\[?!\[[^\]]*\]\([^)]*\)(?:\]\([^)]*\))?/g, '')
+    .replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)').replace(/<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (m, n, x) => '\n' + '#'.repeat(Math.max(2, +n)) + ' ' + x.trim() + '\n')
+    .replace(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi, (m, x) => '\n### ' + x.replace(/<[^>]+>/g, '').trim() + '\n').replace(/<\/?(?:b|strong)>/gi, '**').replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:p|div|span|center|details|sub|sup|i|em|kbd|picture|source)\b[^>]*>/gi, '');
   const md = (src) => {
-    const L = src.replace(/\r/g, '').split('\n'); let out = '', list = false, tbl = [];
-    const flush = () => { if (list) { out += '</ul>'; list = false; } if (tbl.length) { out += '<div class="tw"><table>' + tbl.filter((r) => !/^\|?\s*:?-+/.test(r)).map((r, i) => '<tr>' + r.replace(/^\||\|$/g, '').split('|').map((c) => `<${i ? 'td' : 'th'}>${inline(c.trim())}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table></div>'; tbl = []; } };
+    const L = plain(src).split('\n'); let out = '', list = false, tbl = [], quote = [];
+    const flush = () => { if (quote.length) { out += `<blockquote>${quote.map(inline).join('<br>')}</blockquote>`; quote = []; } if (list) { out += `</${list}>`; list = false; } if (tbl.length) { out += '<div class="tw"><table>' + tbl.filter((r) => !/^\|?\s*:?-+/.test(r)).map((r, i) => '<tr>' + r.replace(/^\||\|$/g, '').split('|').map((c) => `<${i ? 'td' : 'th'}>${inline(c.trim())}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table></div>'; tbl = []; } };
     for (const l of L) {
-      if (/^\s*\|/.test(l)) { if (list) { out += '</ul>'; list = false; } tbl.push(l.trim()); continue; }
+      if (/^\s*\|/.test(l)) { if (!tbl.length) flush(); tbl.push(l.trim()); continue; }
       if (tbl.length) flush();
       let m;
       if ((m = /^(#{1,4})\s+(.*)/.exec(l))) { flush(); const n = Math.min(4, m[1].length + 1); if (m[1].length > 1) out += `<h${n}>${inline(m[2])}</h${n}>`; }
-      else if ((m = /^\s*[-*]\s+(.*)/.exec(l))) { if (!list) { out += '<ul>'; list = true; } out += `<li>${inline(m[1])}</li>`; }
-      else if ((m = /^>\s?(.*)/.exec(l))) { flush(); out += `<blockquote>${inline(m[1])}</blockquote>`; }
+      else if ((m = /^\s*(?:[-*]|(\d+)\.)\s+(.*)/.exec(l))) { const k = m[1] ? 'ol' : 'ul'; if (list !== k) { flush(); out += `<${k}>`; list = k; } out += `<li>${inline(m[2])}</li>`; }
+      else if ((m = /^>\s?(.*)/.exec(l))) {
+        if (!quote.length) flush();
+        const c = /^\[!(\w+)\]\s*$/.exec(m[1]); const N = DE ? { NOTE: 'Hinweis', TIP: 'Tipp', IMPORTANT: 'Wichtig', WARNING: 'Achtung', CAUTION: 'Vorsicht' } : { NOTE: 'Note', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Warning', CAUTION: 'Caution' };
+        if (c) quote.push(`**${N[c[1].toUpperCase()] || c[1]}**`); else if (m[1].trim()) quote.push(m[1]);
+      }
       else if (/^\s*-{3,}\s*$/.test(l)) flush();
       else if (l.trim()) { flush(); out += `<p>${inline(l)}</p>`; }
       else flush();

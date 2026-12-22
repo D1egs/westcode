@@ -85,7 +85,7 @@ def page(t):
 <link rel="preload" href="{r}assets/rye.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="{r}assets/inter.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="{r}assets/west.css?v=2" />
-<script src="{r}assets/site.js?v=3" defer></script>
+<script src="{r}assets/site.js?v=5" defer></script>
 <script src="{r}assets/topo.js?v=2" defer></script>
 </head>
 <body>
