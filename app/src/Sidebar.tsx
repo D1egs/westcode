@@ -9,7 +9,7 @@ import { Avatar } from './Avatar';
 import { ask } from './dialog';
 import { createSignal, For, onCleanup, onMount, Show, createMemo } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
-import { state, open, fail, deleting, remove, projects, setProject, forgetFolder, titleOf, rename, back, forward, canBack, canForward, agentNow, pickAgent, watch } from './store';
+import { askFor, state, open, fail, deleting, remove, projects, setProject, forgetFolder, titleOf, rename, back, forward, canBack, canForward, agentNow, pickAgent, watch } from './store';
 import { badge, setTeamOn } from './team';
 import { isShared } from './teamGuard';
 import { baseName, type Session } from './api';
@@ -112,7 +112,7 @@ function ChatRow(props: { s: Session; group?: boolean }) {
   const [menu, setMenu] = createSignal<Anchor | false>(false);
   const [editing, setEditing] = createSignal(false);
   const live = () => !!state.live[props.s.id];
-  const asks = () => (state.perms[props.s.id] || []).length > 0 || (state.forms[props.s.id] || []).length > 0;
+  const asks = () => (state.perms[props.s.id] || []).length > 0 || (state.forms[props.s.id] || []).length > 0 || !!askFor(props.s.id);
   return (
     <div class="row-chat" ref={row} role="button" tabIndex={0} aria-current={state.active === props.s.id ? 'page' : undefined}
       aria-busy={!!deleting[props.s.id]}

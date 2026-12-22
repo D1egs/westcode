@@ -4,7 +4,7 @@
 import { blocksOf, cleanForPet } from './feed';
 import { emitTo } from '@tauri-apps/api/event';
 import { createEffect, on } from 'solid-js';
-import { state, onAgent } from './store';
+import { liveAnswer, askFor, state, onAgent } from './store';
 import { bridge } from './bridge';
 import { loadOldPet } from './oldpet';
 
@@ -27,11 +27,13 @@ export function loadPets() {
     if (!sid) return null;
     const live = state.live[sid];
     const msgs = state.msgs[sid] || [];
-    const last = [...msgs].reverse().find((m) => m.type === 'assistant');
+    // while you wait for a new answer, the pet must not repeat the old one
+    const now = live ? liveAnswer(sid) : undefined;
+    const last = live ? msgs.find((m) => m.id === now) : [...msgs].reverse().find((m) => m.type === 'assistant');
     const blocks = blocksOf(last?.content || [], !!live, last?.id || sid);
     const tool = [...blocks].reverse().find((b) => b.kind === 'tool' && b.status === 'running') as any;
     const reply = [...blocks].reverse().find((b) => b.kind === 'text') as any;
-    const wants = !!state.forms[sid]?.length || /^Waiting for your/.test(live?.verb || '') ? 'I have a question' : state.perms[sid]?.length ? 'Can I do this?' : '';
+    const wants = !!state.forms[sid]?.length || !!askFor(sid) || /^Waiting for your/.test(live?.verb || '') ? 'I have a question' : state.perms[sid]?.length ? 'Can I do this?' : '';
     const verb = wants ? wants : !live ? '' : tool ? `${tool.verb} ${String(tool.arg || '').split(/[\\/]/).pop()}`.trim().slice(0, 40) : reply ? 'Writing' : 'Thinking';
     return { live: !!live, sid, verb, wants: !!wants, text: reply ? cleanForPet(reply.text) : '' };
   }, (d) => {

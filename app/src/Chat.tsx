@@ -6,7 +6,7 @@ import * as L from 'lucide-solid';
 import { checkpointFor, restore } from './checkpoints';
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, Index } from 'solid-js';
 import { ask } from './dialog';
-import { state, answer, send, loadState, loadMessages } from './store';
+import { liveAnswer, askFor, state, answer, send, loadState, loadMessages } from './store';
 import { SwarmCards } from './SwarmUI';
 import { textOf, editInComposer } from './extras';
 import { Icon, FileIcon } from './icons';
@@ -22,6 +22,7 @@ const boardLine = (t: string) => t.replace(/```html[^\n]*\n[\s\S]*?(```|$)/g, (m
 import type { RawMessage } from './api';
 import { prefs } from './prefs';
 import { ProvIcon, cleanName, provName } from './ModelPicker';
+import { askOf } from './ask';
 import { LiveStatus, Question } from './HarnessUI';
 import { effortName } from './harness';
 import { cleanPrompt } from './hidden';
@@ -490,6 +491,7 @@ export function Chat(props: { sid: string }) {
   const prevUser = (k: number) => { const a = msgs(); for (let j = k - 1; j >= 0; j--) if (a[j].type === 'user') return a[j].id; return undefined; };
   const more = () => { const h = scroller.scrollHeight; setLim(lim() + 40); requestAnimationFrame(() => { scroller.scrollTop += scroller.scrollHeight - h; }); };
   const live = () => state.live[props.sid];
+  const asking = createMemo(() => askFor(props.sid), null, { equals: (a, b) => a?.id === b?.id });
   const lastAssistant = createMemo(() => [...msgs()].reverse().find((m) => m.type === 'assistant')?.id);
   const lastUser = createMemo(() => [...msgs()].reverse().find((m) => m.type === 'user'));
   // resend the last thing you asked, exactly as it was sent
@@ -542,8 +544,8 @@ export function Chat(props: { sid: string }) {
                   <span class="msg-time">{clock(m.time?.created)}</span>
                 </div>
               </div></Match>
-              <Match when={m.type === 'assistant'}><Assistant m={m} live={!!live() && m.id === (state.liveMsg[props.sid] ?? lastAssistant())} last={m.id === lastAssistant()} retry={retry} sid={props.sid} before={prevUser(off() + i())} since={live()?.since} /></Match>
-              <Match when={m.type === 'idle' && m.outcome === 'interrupted'}><div class="note">Interrupted</div></Match>
+              <Match when={m.type === 'assistant'}><Assistant m={m} live={!!live() && !asking() && m.id === liveAnswer(props.sid)} last={m.id === lastAssistant()} retry={retry} sid={props.sid} before={prevUser(off() + i())} since={live()?.since} /></Match>
+              <Match when={m.type === 'idle' && m.outcome === 'interrupted' && !askOf(msgs().slice(0, off() + i()) as any, true, props.sid)}><div class="note">Interrupted</div></Match>
               <Match when={m.type === 'idle' && m.outcome === 'failed' && !(state.msgs[props.sid] || []).some((x: any) => x.type === 'assistant' && x.error && (x.error.message || x.error.name) === ((m as any).error?.message || (m as any).error?.name))}><div class="note err">{(m as any).error?.message || 'The turn failed.'}</div></Match>
               <Match when={m.type === 'compaction'}><Compacted m={m as any} /></Match>
               <Match when={m.type === 'shell'}><div class="tool" data-s="done"><div class="tool-h"><span class="wc-tic"><L.SquareTerminal size={15} /></span><b>Bash</b><span class="arg">({(m as any).command})</span></div></div></Match>
@@ -554,7 +556,8 @@ export function Chat(props: { sid: string }) {
         <For each={hookRuns[props.sid] || []}>{(r) => <HookRow r={r} />}</For>
         <For each={state.perms[props.sid] || []}>{(p) => <Ask sid={props.sid} p={p} />}</For>
         <For each={state.forms[props.sid] || []}>{(f) => <Question f={f} />}</For>
-        <Show when={live() && !(state.perms[props.sid] || []).length && !(state.forms[props.sid] || []).length}>{(_) => <LiveStatus sid={props.sid} />}</Show>
+        <Show when={asking()} keyed>{(f) => <Question f={f} />}</Show>
+        <Show when={live() && !asking() && !(state.perms[props.sid] || []).length && !(state.forms[props.sid] || []).length}>{(_) => <LiveStatus sid={props.sid} />}</Show>
       </div>
       <Show when={away()}><button class="jump" classList={{ live: !!live() }} aria-label="Jump to latest" title="Jump to latest" onClick={toBottom}><Icon.down /></button></Show>
     </div>

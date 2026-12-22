@@ -14,6 +14,7 @@ import { applyTo, prefixFor } from './instructions';
 import { appPrefixFor, ungive } from './appAgent';
 import { cleanPrompt } from './hidden';
 import type { Form } from './harness';
+import { askOf, askReply } from './ask';
 import { isShared } from './teamGuard';
 
 /** chats that should not ping when they finish (swarm agents report through their card) */
@@ -252,6 +253,32 @@ function part(sid: string, mid: string, kind: 'text' | 'reasoning', ordinal: num
   }));
 }
 
+/** the answer being written now. Until a new one has begun there is none: the last answer belongs to your previous message */
+export const liveAnswer = (sid: string): string | undefined => {
+  if (s.liveMsg[sid]) return s.liveMsg[sid];
+  const l = s.msgs[sid] || [];
+  for (let i = l.length - 1; i >= 0; i--) { if (l[i].type === 'assistant') return l[i].id; if (l[i].type === 'user') return undefined; }
+  return undefined;
+};
+
+const [skipped, setSkipped] = createStore<Record<string, true>>({});
+/** a question Freebuff is waiting on in this chat (its ask_user tool), unless you skipped it */
+export const askFor = (sid: string): Form | null => { const f = askOf(s.msgs[sid] || [], !!s.live[sid], sid); return f && !skipped[f.id] ? f : null; };
+const ending = new Set<string>(); // chats whose wait we end ourselves: not an interruption worth a warning
+/** end Freebuff's wait, so what you say next is the answer and not a queued message */
+async function endAsk(sid: string) {
+  const f = askFor(sid); if (!f) return;
+  if (s.live[sid]) {
+    ending.add(sid); setTimeout(() => ending.delete(sid), 8000);
+    await api.interrupt(sid);
+    for (let i = 0; i < 60 && s.live[sid]; i++) await new Promise((r) => setTimeout(r, 100));
+    if (s.live[sid]) { setLive(sid, null); set('liveMsg', sid, undefined!); }
+  }
+  setSkipped(f.id, true);
+}
+export const skipAsk = (f: Form) => endAsk(f.sessionID);
+export const answerAsk = (f: Form, answer: Record<string, unknown>) => send(askReply(f, answer));
+
 const setLive = (sid: string, verb: string | null, retry?: Retry) =>
   set('live', sid, verb === null ? undefined : { since: s.live[sid]?.since ?? Date.now(), at: s.live[sid]?.verb === verb ? s.live[sid]!.at : Date.now(), verb, retry });
 
@@ -321,7 +348,7 @@ function onEvent(e: api.BackendEvent) {
     case 'session.text.ended': if (sid) part(sid, d.assistantMessageID, 'text', d.ordinal ?? 0, (p) => { p.text = d.text ?? p.text; }); return;
     case 'session.step.ended': if (sid && d.assistantMessageID) reloadMessage(sid, d.assistantMessageID); return;
     case 'session.execution.succeeded': case 'session.execution.failed': case 'session.execution.interrupted':
-      if (sid) { setLive(sid, null); set('liveMsg', sid, undefined!); if (s.msgs[sid]) loadMessages(sid).then(() => { if (shared(sid)) return; if (e.type.endsWith('succeeded')) turnFns.forEach((f) => f(sid)); afterTurn(sid, e.type, d); }); refreshSessions(300); if (e.type.endsWith('succeeded')) done(sid); else dispatchEvent(new CustomEvent('oc:turn-failed', { detail: { sid, text: e.type.endsWith('failed') ? String(d?.error?.message || (typeof d?.error === 'string' && d.error) || 'The turn failed.').slice(0, 160) : 'The turn was interrupted.' } })); tell(e.type.endsWith('succeeded') ? 'done' : e.type.endsWith('failed') ? 'error' : 'interrupted'); }
+      if (sid) { setLive(sid, null); set('liveMsg', sid, undefined!); if (s.msgs[sid]) loadMessages(sid).then(() => { if (shared(sid)) return; if (e.type.endsWith('succeeded')) turnFns.forEach((f) => f(sid)); afterTurn(sid, e.type, d); }); refreshSessions(300); if (e.type.endsWith('succeeded')) done(sid); else if (e.type.endsWith('interrupted') && ending.delete(sid)) return; else dispatchEvent(new CustomEvent('oc:turn-failed', { detail: { sid, text: e.type.endsWith('failed') ? String(d?.error?.message || (typeof d?.error === 'string' && d.error) || 'The turn failed.').slice(0, 160) : 'The turn was interrupted.' } })); tell(e.type.endsWith('succeeded') ? 'done' : e.type.endsWith('failed') ? 'error' : 'interrupted'); }
       return;
   }
   if (sid && e.type.startsWith('session.tool')) {
@@ -463,13 +490,14 @@ export async function send(text: string, files: string[] = [], opts: SendOpts = 
     if (sid && s.msgs[sid]) set('msgs', sid, l => l.filter(x => x.id !== tmpId));
   };
   let prepared = false;
-  const wasBusy = sid && s.live[sid];
   text = text.trim();
   if (!opts.auto && s.active) nudges[s.active] = 0;
   if (!text && !files.length) return;
   if (!text) text = files.length === 1 ? 'Look at the attached file.' : 'Look at the attached files.';
   const shown = opts.display ?? text;
   clearError();
+  if (sid && !opts.auto && askFor(sid)) { try { await endAsk(sid); } catch (e) { opts.onFailure?.(sid); return fail(e); } }
+  const wasBusy = sid && s.live[sid];
   try {
     // Agent Team: light messages go to a light model, decided locally in Rust
     let teamModel: ModelRef | null = null;

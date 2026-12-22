@@ -1,7 +1,7 @@
 // What the harness shows in a chat: questions, the task list, live status, context, background work.
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Check, ChevronDown, CircleAlert, Clock, Layers, Loader, MessageCircleQuestion, Pause, Play, Plus, Square, Trash2, X, ArrowRight } from 'lucide-solid';
-import { state, open } from './store';
+import { state, open, answerAsk, skipAsk } from './store';
 import { invoke } from '@tauri-apps/api/core';
 import { prefs, setPref } from './prefs';
 import { compact, contextTokens } from './agentx';
@@ -17,6 +17,7 @@ export function Question(props: { f: Form }) {
   const [ans, setAns] = createSignal<Record<string, unknown>>(Object.fromEntries(props.f.fields.filter((x) => x.default !== undefined).map((x) => [x.key, x.default])));
   const [own, setOwn] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  const mine = () => props.f.id.startsWith('ask:'); // asked through Freebuff, answered as a message
   const cur = () => fields()[Math.min(i(), fields().length - 1)];
   const last = () => i() >= fields().length - 1;
   const has = (f: Field, a = ans()) => { const v = a[f.key]; return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ''; };
@@ -24,7 +25,7 @@ export function Question(props: { f: Form }) {
     const a = { ...ans(), ...over }; setAns(a);
     if (!last()) { setI(i() + 1); setOwn(''); return; }
     setBusy(true);
-    try { await replyForm(props.f, a); } catch (e) { toast('Could not send your answer: ' + why(e)); setBusy(false); }
+    try { await (mine() ? answerAsk(props.f, a) : replyForm(props.f, a)); } catch (e) { toast('Could not send your answer: ' + why(e)); setBusy(false); }
   };
   const pick = (f: Field, v: string) => {
     if (f.type !== 'multiselect') return step({ [f.key]: v });
@@ -35,7 +36,7 @@ export function Question(props: { f: Form }) {
     if (f.type === 'number' || f.type === 'integer') return Number.isFinite(+t) ? step({ [f.key]: +t }) : toast('That needs a number');
     return step({ [f.key]: f.type === 'multiselect' ? [...((ans()[f.key] as string[]) || []), t] : t });
   };
-  const skip = async () => { setBusy(true); try { await cancelForm(props.f); } catch (e) { toast('Could not skip: ' + why(e)); setBusy(false); } };
+  const skip = async () => { setBusy(true); try { await (mine() ? skipAsk(props.f) : cancelForm(props.f)); } catch (e) { toast('Could not skip: ' + why(e)); setBusy(false); } };
   return (
     <Show when={cur()}>{(f) => (
       <div class="hq" role="group" aria-label="The agent has a question">
